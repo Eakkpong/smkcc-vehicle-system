@@ -1,0 +1,76 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    expose:
+      - "3000"
+    environment:
+      NODE_ENV: production
+      APP_URL: ${APP_URL}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-smkcc}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-smkcc_vehicle}
+      AUTH_SECRET: ${AUTH_SECRET}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      ALLOWED_EMAIL_DOMAIN: ${ALLOWED_EMAIL_DOMAIN:-smkcc.ac.th}
+      DRIVER_ALLOWED_EMAILS: ${DRIVER_ALLOWED_EMAILS:-}
+      STORAGE_ROOT: /data/storage
+      LINE_CHANNEL_ACCESS_TOKEN: ${LINE_CHANNEL_ACCESS_TOKEN:-}
+      LINE_CHANNEL_SECRET: ${LINE_CHANNEL_SECRET:-}
+      LINE_FLEET_GROUP_ID: ${LINE_FLEET_GROUP_ID:-}
+      ENABLE_DEV_AUTH: "false"
+    volumes:
+      - smkcc_vehicle_storage:/data/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-smkcc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-smkcc_vehicle}
+      TZ: Asia/Bangkok
+    volumes:
+      - smkcc_vehicle_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-smkcc} -d ${POSTGRES_DB:-smkcc_vehicle}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  pg-backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-smkcc}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-smkcc_vehicle}
+      TZ: Asia/Bangkok
+    volumes:
+      - smkcc_vehicle_backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: >
+      sh -c 'while true; do
+        mkdir -p /backups;
+        pg_dump -Fc > "/backups/smkcc_vehicle_$(date +%Y%m%d_%H%M%S).dump";
+        find /backups -name "*.dump" -mtime +30 -delete;
+        sleep 86400;
+      done'
+
+volumes:
+  smkcc_vehicle_pgdata:
+  smkcc_vehicle_storage:
+  smkcc_vehicle_backups:

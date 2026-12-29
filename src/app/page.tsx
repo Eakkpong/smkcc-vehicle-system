@@ -1,0 +1,352 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { desc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  vehicleRequests,
+  vehicles,
+  users,
+  tripLogs,
+  vehicleAssetRegisters,
+} from "@/db/schema";
+import { getCurrentUser } from "@/lib/auth";
+import { evaluateExpiryStatus, STATUS_META } from "@/lib/domain-rules";
+import { NavShell } from "@/components/nav-shell";
+import { MonthlyCalendarBoard } from "@/features/requests/components/monthly-calendar-board";
+
+function formatShortTh(d: Date): string {
+  return new Intl.DateTimeFormat("th-TH", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Bangkok",
+  }).format(d);
+}
+
+export default async function DashboardPage() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const fleetVehicles = await db
+    .select({
+      vehicle: vehicles,
+      asset: vehicleAssetRegisters,
+    })
+    .from(vehicles)
+    .leftJoin(
+      vehicleAssetRegisters,
+      eq(vehicles.id, vehicleAssetRegisters.vehicleId)
+    );
+
+  // Check insurance / Act (พ.ร.บ.) / inspection expiry alerts (<= 30 days or expired)
+  const expiryAlerts: {
+    plateNumber: string;
+    itemLabel: string;
+    dateStr: string;
+    status: "EXPIRED" | "EXPIRING_SOON";
+    daysRemaining: number;
+  }[] = [];
+
+  for (const { vehicle, asset } of fleetVehicles) {
+    if (!asset) continue;
+    const checks: { label: string; dateStr: string | null }[] = [
+      { label: "ประกันภัย", dateStr: asset.insuranceExpiry },
+      { label: "พ.ร.บ.", dateStr: asset.actExpiry },
+      { label: "ตรวจสภาพรถ", dateStr: asset.inspectionExpiry },
+    ];
+    for (const c of checks) {
+      const evalRes = evaluateExpiryStatus(c.dateStr);
+      if (
+        (evalRes.status === "EXPIRED" || evalRes.status === "EXPIRING_SOON") &&
+        c.dateStr &&
+        evalRes.daysRemaining != null
+      ) {
+        expiryAlerts.push({
+          plateNumber: vehicle.plateNumber,
+          itemLabel: c.label,
+          dateStr: c.dateStr,
+          status: evalRes.status,
+          daysRemaining: evalRes.daysRemaining,
+        });
+      }
+    }
+  }
+
+  const requests = await db
+    .select({
+      id: vehicleRequests.id,
+      requestNo: vehicleRequests.requestNo,
+      vehicleId: vehicleRequests.vehicleId,
+      vehicleName: vehicles.name,
+      vehicleType: vehicles.vehicleType,
+      plateNumber: vehicles.plateNumber,
+      requesterName: users.fullName,
+      driverName: vehicleRequests.driverName,
+      destination: vehicleRequests.destination,
+      departureAt: vehicleRequests.departureAt,
+      returnAt: vehicleRequests.returnAt,
+      estimatedDistanceKm: vehicleRequests.estimatedDistanceKm,
+      status: vehicleRequests.status,
+      isEmergencyRetroactive: vehicleRequests.isEmergencyRetroactive,
+      driverAccessToken: tripLogs.driverAccessToken,
+      acknowledgedAt: tripLogs.acknowledgedAt,
+      departureOdometerKm: tripLogs.departureOdometerKm,
+      returnOdometerKm: tripLogs.returnOdometerKm,
+      actualDistanceKm: tripLogs.actualDistanceKm,
+    })
+    .from(vehicleRequests)
+    .leftJoin(vehicles, eq(vehicleRequests.vehicleId, vehicles.id))
+    .leftJoin(users, eq(vehicleRequests.requesterId, users.id))
+    .leftJoin(tripLogs, eq(vehicleRequests.id, tripLogs.requestId))
+    .orderBy(desc(vehicleRequests.departureAt))
+    .limit(50);
+
+  const pendingCount = requests.filter((r) =>
+    ["PENDING_CONTROLLER", "PENDING_SUPERVISOR", "PENDING_DIRECTOR"].includes(r.status)
+  ).length;
+  const activeTripCount = requests.filter((r) =>
+    ["APPROVED", "DRIVER_ACKNOWLEDGED", "IN_USE"].includes(r.status)
+  ).length;
+
+  return (
+    <NavShell user={user}>
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">
+            ตารางการใช้รถราชการ (Strict 2-Vehicle Fleet)
+          </h1>
+          <p className="text-sm text-slate-600 mt-1">
+            ระบบป้องกันการจองซ้อนอัตโนมัติ แยกสีตามสถานะคำขอ พร้อมส่งใบงานเข้าไลน์กลุ่มยานพาหนะเมื่ออนุมัติ
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {user.role !== "AUDITOR_EXEC" && (
+            <Link
+              href="/requests/new"
+              className="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold"
+            >
+              + ยื่นคำขอใช้รถ
+            </Link>
+          )}
+          {(user.role === "FLEET_CONTROLLER" || user.role === "APPROVER") && (
+            <Link
+              href="/approvals"
+              className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold"
+            >
+              คิวรออนุมัติ ({pendingCount})
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {/* Vehicle Document Expiry Alert Banner (พ.ร.บ. / ประกันภัย / ตรวจสภาพ) */}
+      {expiryAlerts.length > 0 && (
+        <div className="mb-6 p-4 rounded-xl bg-rose-50 border-2 border-rose-300 text-sm text-rose-950">
+          <div className="font-bold flex items-center justify-between gap-2">
+            <span>⚠️ แจ้งเตือนเอกสารรถราชการใกล้หมดอายุ / หมดอายุแล้ว (แบบ 1/2)</span>
+            <Link href="/fleet" className="text-xs text-rose-800 underline">
+              ไปอัปเดตที่หน้าทะเบียนรถ →
+            </Link>
+          </div>
+          <ul className="mt-2 space-y-1 text-xs">
+            {expiryAlerts.map((a, idx) => (
+              <li key={idx}>
+                • <strong>{a.plateNumber}</strong> — {a.itemLabel} (หมดอายุ {a.dateStr}){" "}
+                <span className="font-bold">
+                  {a.status === "EXPIRED"
+                    ? `⛔ หมดอายุแล้ว ${Math.abs(a.daysRemaining)} วัน`
+                    : `⏳ เหลืออีก ${a.daysRemaining} วัน`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Fleet Summary Cards (Strictly 2 College Vehicles) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        {fleetVehicles.map(({ vehicle: v }) => {
+          const vehicleTrips = requests.filter(
+            (r) =>
+              r.vehicleId === v.id &&
+              ["APPROVED", "DRIVER_ACKNOWLEDGED", "IN_USE"].includes(r.status)
+          );
+          return (
+            <div
+              key={v.id}
+              className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                  {v.vehicleType === "VAN" ? "รถตู้ (VAN)" : "รถกระบะ (PICKUP)"}
+                </span>
+                <span className="text-xs text-slate-500">{v.status}</span>
+              </div>
+              <div className="font-bold text-lg text-slate-900 mt-2">{v.plateNumber}</div>
+              <div className="text-xs text-slate-600">{v.brandModel}</div>
+              <div className="mt-3 text-xs text-slate-500">
+                งานที่อนุมัติ/กำลังวิ่ง: <strong className="text-slate-900">{vehicleTrips.length}</strong> รายการ
+              </div>
+            </div>
+          );
+        })}
+
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+          <div className="text-xs font-semibold text-slate-500 uppercase">สรุปสถานะปัจจุบัน</div>
+          <div className="mt-3 space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-slate-600">รออนุมัติทุกขั้นตอน</span>
+              <span className="font-bold text-amber-700">{pendingCount}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-600">อนุมัติแล้ว / กำลังเดินทาง</span>
+              <span className="font-bold text-emerald-700">{activeTripCount}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-600">คำขอทั้งหมดที่แสดง</span>
+              <span className="font-bold text-slate-900">{requests.length}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Status Color Legend */}
+      <div className="flex flex-wrap items-center gap-2 text-xs mb-4">
+        <span className="font-semibold text-slate-600">สีสถานะปฏิทิน:</span>
+        <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">
+          PENDING (รออนุมัติ)
+        </span>
+        <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300">
+          APPROVED (อนุมัติแล้ว)
+        </span>
+        <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-900 border border-blue-300">
+          IN_USE (กำลังใช้งาน)
+        </span>
+        <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-900 border border-rose-300">
+          EMERGENCY_RETROACTIVE (ฉุกเฉินย้อนหลัง)
+        </span>
+        <span className="px-2 py-0.5 rounded bg-red-100 text-red-900 border border-red-400 line-through">
+          VOID (โมฆะ)
+        </span>
+      </div>
+
+      {/* Monthly Calendar Grid */}
+      <MonthlyCalendarBoard
+        bookings={requests.map((r) => ({
+          id: r.id,
+          requestNo: r.requestNo,
+          plateNumber: r.plateNumber ?? "-",
+          vehicleType: r.vehicleType ?? "VAN",
+          destination: r.destination,
+          requesterName: r.requesterName ?? "-",
+          departureAtIso: r.departureAt.toISOString(),
+          returnAtIso: r.returnAt.toISOString(),
+          status: r.status,
+          isEmergencyRetroactive: r.isEmergencyRetroactive,
+        }))}
+      />
+
+      {/* Booking Calendar / Schedule Table */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="bg-slate-100 text-slate-700 text-xs uppercase">
+              <tr>
+                <th className="px-4 py-3">เลขที่คำขอ</th>
+                <th className="px-4 py-3">รถ / ทะเบียน</th>
+                <th className="px-4 py-3">วันเวลาไป - กลับ</th>
+                <th className="px-4 py-3">ปลายทาง / ผู้ขอ</th>
+                <th className="px-4 py-3">สถานะ</th>
+                <th className="px-4 py-3 text-right">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {requests.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                    ยังไม่มีรายการขอใช้รถราชการ
+                  </td>
+                </tr>
+              ) : (
+                requests.map((r) => {
+                  const meta = STATUS_META[r.status];
+                  return (
+                    <tr key={r.id} className="hover:bg-slate-50">
+                      <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-900">
+                        {r.requestNo}
+                        {r.isEmergencyRetroactive && (
+                          <div className="mt-1 inline-block px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px]">
+                            EMERGENCY_RETROACTIVE
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-slate-900">{r.plateNumber}</div>
+                        <div className="text-xs text-slate-500">พขร.: {r.driverName || "-"}</div>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-700">
+                        <div>ออก: {formatShortTh(r.departureAt)}</div>
+                        <div>กลับ: {formatShortTh(r.returnAt)}</div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-slate-900 line-clamp-1">{r.destination}</div>
+                        <div className="text-xs text-slate-500">
+                          {r.requesterName} • ประเมิน {r.estimatedDistanceKm} กม.
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-block px-2 py-0.5 text-xs font-medium rounded border ${meta.badgeClass}`}
+                        >
+                          {meta.labelTh}
+                        </span>
+                        {r.actualDistanceKm != null ? (
+                          <div className="text-[11px] text-indigo-700 mt-1 font-mono">
+                            ไมล์ {r.departureOdometerKm?.toLocaleString()} → {r.returnOdometerKm?.toLocaleString()} ({r.actualDistanceKm} กม.)
+                          </div>
+                        ) : r.departureOdometerKm != null ? (
+                          <div className="text-[11px] text-blue-700 mt-1 font-mono">
+                            ไมล์ออก: {r.departureOdometerKm.toLocaleString()} กม.
+                          </div>
+                        ) : r.acknowledgedAt ? (
+                          <div className="text-[11px] text-teal-700 mt-1">
+                            พขร. รับทราบแล้ว (รอเลขไมล์ออก)
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                        <Link
+                          href={`/requests/${r.id}`}
+                          className="text-xs font-semibold text-emerald-700 hover:underline"
+                        >
+                          รายละเอียด
+                        </Link>
+                        {["APPROVED", "DRIVER_ACKNOWLEDGED", "IN_USE", "COMPLETED"].includes(
+                          r.status
+                        ) && (
+                          <Link
+                            href={
+                              r.driverAccessToken
+                                ? `/driver-job/${r.driverAccessToken}`
+                                : `/trips/${r.id}`
+                            }
+                            target={r.driverAccessToken ? "_blank" : undefined}
+                            className="inline-block px-2 py-1 rounded bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold"
+                          >
+                            ใบงาน พขร. (LINE)
+                          </Link>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </NavShell>
+  );
+}
