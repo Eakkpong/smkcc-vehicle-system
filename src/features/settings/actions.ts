@@ -263,3 +263,217 @@ export async function toggleRouteCatalogAction(
     };
   }
 }
+
+function parseCsvLine(line: string): string[] {
+  const result: string[] = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        current += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      result.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+const DEPT_ID_MAP: Record<string, string> = {
+  "1": "สำนักงานผู้อำนวยการ",
+  "2": "สำนักงานวิชาการ",
+  "3": "ศูนย์วิจัยและนวัตกรรม",
+};
+
+function buildFullName(title: string, firstName: string, lastName: string): string {
+  const cleanTitle = title.trim();
+  let cleanFirst = firstName.trim();
+  const cleanLast = lastName.trim();
+
+  if (cleanTitle && cleanFirst.startsWith(cleanTitle)) {
+    cleanFirst = cleanFirst.slice(cleanTitle.length).trim();
+  }
+  return `${cleanTitle}${cleanFirst}${cleanLast ? ` ${cleanLast}` : ""}`.trim();
+}
+
+export async function importPersonnelCsvAction(
+  formData: FormData
+): Promise<ActionResult<{ created: number; updated: number; skipped: number }>> {
+  try {
+    const actor = await requireRole(["FLEET_CONTROLLER"]);
+    const file = formData.get("file");
+
+    if (!(file instanceof File) || file.size === 0) {
+      return { success: false, error: "กรุณาเลือกไฟล์ CSV บุคลากร" };
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      return { success: false, error: "ขนาดไฟล์ต้องไม่เกิน 2 MB" };
+    }
+
+    const rawText = (await file.text()).replace(/^\uFEFF/, "");
+    const lines = rawText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+
+    if (lines.length < 2) {
+      return { success: false, error: "ไฟล์ CSV ไม่มีข้อมูลบุคลากร" };
+    }
+
+    const headers = parseCsvLine(lines[0] ?? "").map((h) => h.toLowerCase());
+    const idx = (name: string) => headers.indexOf(name);
+
+    const emailIdx = idx("email");
+    if (emailIdx === -1) {
+      return { success: false, error: "ไม่พบคอลัมน์ email ในไฟล์ CSV" };
+    }
+
+    const titleIdx = idx("title");
+    const firstNameIdx = idx("first_name");
+    const lastNameIdx = idx("last_name");
+    const fullNameIdx = idx("full_name");
+    const positionIdx = idx("position");
+    const departmentIdx = idx("department");
+    const deptIdIdx = idx("department_id");
+    const statusIdx = idx("status");
+
+    let created = 0;
+    let updated = 0;
+    let skipped = 0;
+
+    for (let r = 1; r < lines.length; r++) {
+      const cols = parseCsvLine(lines[r] ?? "");
+      const email = (cols[emailIdx] ?? "").trim().toLowerCase();
+      if (!email || !email.includes("@")) {
+        skipped++;
+        continue;
+      }
+
+      const fullName =
+        fullNameIdx !== -1 && cols[fullNameIdx]
+          ? cols[fullNameIdx].trim()
+          : buildFullName(
+              titleIdx !== -1 ? (cols[titleIdx] ?? "") : "",
+              firstNameIdx !== -1 ? (cols[firstNameIdx] ?? "") : "",
+              lastNameIdx !== -1 ? (cols[lastNameIdx] ?? "") : ""
+            );
+
+      if (!fullName) {
+        skipped++;
+        continue;
+      }
+
+      const position = positionIdx !== -1 ? (cols[positionIdx] ?? "").trim() : "";
+      const rawDept = departmentIdx !== -1 ? (cols[departmentIdx] ?? "").trim() : "";
+      const rawDeptId = deptIdIdx !== -1 ? (cols[deptIdIdx] ?? "").trim() : "";
+      const department = rawDept || DEPT_ID_MAP[rawDeptId] || position;
+
+      const statusRaw = statusIdx !== -1 ? (cols[statusIdx] ?? "").trim() : "";
+      const isActive = !statusRaw || statusRaw === "ปฏิบัติงาน";
+
+      const [existing] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, email))
+        .limit(1);
+
+      if (existing) {
+        await db
+          .update(users)
+          .set({
+            fullName,
+            position,
+            department,
+            isActive,
+            updatedAt: new Date(),
+          })
+          .where(eq(users.id, existing.id));
+        updated++;
+      } else {
+        await db.insert(users).values({
+          email,
+          fullName,
+          position,
+          department,
+          role: "REQUESTER",
+          isActive,
+        });
+        created++;
+      }
+    }
+
+    await writeAuditLog({
+      actorId: actor.id,
+      entityType: "USER_RBAC",
+      entityId: actor.id,
+      action: "IMPORT_PERSONNEL_CSV",
+      afterJson: { fileName: file.name, created, updated, skipped },
+    });
+
+    revalidatePath("/settings");
+    revalidatePath("/requests/new");
+    return { success: true, data: { created, updated, skipped } };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "ไม่สามารถนำเข้าไฟล์ CSV ได้",
+    };
+  }
+}
+
+export async function toggleStaffActiveAction(
+  userId: string,
+  nextActive: boolean
+): Promise<ActionResult<{ isActive: boolean }>> {
+  try {
+    const actor = await requireRole(["FLEET_CONTROLLER"]);
+    if (actor.id === userId && !nextActive) {
+      return { success: false, error: "ไม่สามารถปิดใช้งานบัญชีของตัวเองได้" };
+    }
+
+    const [before] = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+
+    if (!before) return { success: false, error: "ไม่พบบุคลากรในระบบ" };
+
+    await db
+      .update(users)
+      .set({ isActive: nextActive, updatedAt: new Date() })
+      .where(eq(users.id, userId));
+
+    await writeAuditLog({
+      actorId: actor.id,
+      entityType: "USER_RBAC",
+      entityId: userId,
+      action: nextActive ? "ACTIVATE_USER" : "DEACTIVATE_USER",
+      beforeJson: { isActive: before.isActive, email: before.email },
+      afterJson: { isActive: nextActive, email: before.email },
+    });
+
+    revalidatePath("/settings");
+    revalidatePath("/requests/new");
+    return { success: true, data: { isActive: nextActive } };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "ไม่สามารถเปลี่ยนสถานะบุคลากรได้",
+    };
+  }
+}

@@ -66,7 +66,9 @@ export default async function SettingsPage() {
 
         {user.role === "FLEET_CONTROLLER" && <RouteCatalogManager routes={allRoutes} />}
 
-        {user.role === "FLEET_CONTROLLER" && <StaffRoleTable staff={allUsers} />}
+        {user.role === "FLEET_CONTROLLER" && (
+          <StaffRoleTable staff={allUsers} currentUserId={user.id} />
+        )}
       </div>
     </NavShell>
   );
