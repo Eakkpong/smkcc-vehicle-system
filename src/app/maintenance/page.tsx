@@ -27,17 +27,17 @@ export default async function MaintenancePage() {
   return (
     <NavShell user={user}>
       <div className="max-w-5xl mx-auto">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h1 className="text-2xl font-bold text-slate-900">
-            สมุดประวัติการซ่อมบำรุง (แบบ 6)
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h1 className="text-2xl font-bold text-slate-800">
+            ประวัติการซ่อมบำรุง
           </h1>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {fleetVehicles.map((v) => (
               <a
                 key={v.id}
                 href={`/api/documents/vehicle/${v.id}/pdf?form=ANNEX_6`}
                 target="_blank"
-                className="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold"
+                className="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-medium"
               >
                 PDF แบบ 6 ({v.plateNumber})
               </a>
@@ -45,8 +45,8 @@ export default async function MaintenancePage() {
           </div>
         </div>
 
-        <div className="mb-6 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950">
-          <strong>หมายเหตุ:</strong> ข้อมูลประวัติการซ่อมบำรุงแยกขาดจากบันทึกค่าน้ำมันและไม่ใช่การอนุมัติเบิกจ่ายงบประมาณ
+        <div className="mb-5 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+          ใช้สำหรับบันทึกประวัติการซ่อมบำรุงเท่านั้น ไม่ใช่การอนุมัติเบิกจ่ายงบประมาณ
         </div>
 
         {user.role === "FLEET_CONTROLLER" && <MaintenanceForm vehicles={fleetVehicles} />}

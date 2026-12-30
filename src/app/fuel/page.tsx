@@ -9,6 +9,9 @@ import { FuelRecordForm } from "@/features/fuel/components/fuel-record-form";
 export default async function FuelPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  if (!["FLEET_CONTROLLER", "APPROVER", "AUDITOR_EXEC"].includes(user.role)) {
+    redirect("/");
+  }
 
   const fleetVehicles = await db.select().from(vehicles);
   const records = await db
@@ -32,48 +35,41 @@ export default async function FuelPage() {
   return (
     <NavShell user={user}>
       <div className="max-w-5xl mx-auto">
-        <h1 className="text-2xl font-bold text-slate-900">
-          บันทึกค่าน้ำมันและอัตราสิ้นเปลือง (บาท/กม.)
+        <h1 className="text-2xl font-bold text-slate-800">
+          บันทึกค่าน้ำมัน
         </h1>
 
         {/* Mandatory Financial Separation Banner */}
-        <div className="mt-3 mb-6 p-4 rounded-xl bg-amber-50 border-2 border-amber-400 text-sm text-amber-950">
-          <strong>⚠️ ขอบเขตการแยกอำนาจทางการเงิน (Financial Separation Notice):</strong>{" "}
-          ข้อมูลค่าน้ำมันและใบกำกับภาษีในหน้านี้ใช้เพื่อ{" "}
-          <strong>การตรวจสอบและเปรียบเทียบอัตราสิ้นเปลือง (บาท/กม.) เท่านั้น</strong>{" "}
-          ระบบนี้ไม่มีสิทธิ์และไม่ทำการอนุมัติจ่ายเงินหรือเบิกจ่ายงบประมาณแต่อย่างใด
+        <div className="mt-3 mb-5 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+          ใช้เพื่อตรวจสอบและเปรียบเทียบอัตราสิ้นเปลือง (บาท/กม.) เท่านั้น ไม่ใช่การอนุมัติเบิกจ่ายงบประมาณ
         </div>
 
         {/* Summary Cards by Funding Source */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
-            <div className="text-xs text-slate-500">ยอดค่าน้ำมัน — งบกลาง (รายเดือน)</div>
-            <div className="text-xl font-mono font-bold text-slate-900 mt-1">
+            <div className="text-xs text-slate-500">งบกลาง</div>
+            <div className="text-xl font-mono font-bold text-slate-800 mt-1">
               {centralTotal.toLocaleString("th-TH", { minimumFractionDigits: 2 })} ฿
             </div>
           </div>
           <div className="bg-white rounded-xl border border-purple-200 p-4 shadow-xs">
-            <div className="text-xs text-purple-700">ยอดค่าน้ำมัน — งบโครงการ (สำเนาภาพ)</div>
+            <div className="text-xs text-purple-700">งบโครงการ</div>
             <div className="text-xl font-mono font-bold text-purple-900 mt-1">
               {projectTotal.toLocaleString("th-TH", { minimumFractionDigits: 2 })} ฿
             </div>
           </div>
           <div className="bg-white rounded-xl border border-emerald-200 p-4 shadow-xs">
-            <div className="text-xs text-emerald-700">รวมทุกแหล่งเงิน (เทียบอัตราสิ้นเปลืองจริง)</div>
+            <div className="text-xs text-emerald-700">รวมทั้งหมด</div>
             <div className="text-xl font-mono font-bold text-emerald-900 mt-1">
               {grandTotal.toLocaleString("th-TH", { minimumFractionDigits: 2 })} ฿
             </div>
           </div>
         </div>
 
-        {(user.role === "FLEET_CONTROLLER" ||
-          user.role === "DRIVER" ||
-          user.role === "REQUESTER") && (
+        {user.role === "FLEET_CONTROLLER" && (
           <FuelRecordForm
             vehicles={fleetVehicles}
-            defaultFundingSource={
-              user.role === "REQUESTER" ? "PROJECT_BUDGET" : "CENTRAL_BUDGET"
-            }
+            defaultFundingSource="CENTRAL_BUDGET"
           />
         )}
 

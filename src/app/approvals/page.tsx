@@ -79,15 +79,15 @@ export default async function ApprovalsPage() {
   return (
     <NavShell user={user}>
       <div className="max-w-4xl mx-auto">
-        <h1 className="text-2xl font-bold text-slate-900">คิวตรวจสอบและอนุมัติคำขอใช้รถ</h1>
-        <p className="text-sm text-slate-600 mt-1 mb-6">
-          แสดงรายการที่อยู่ในขั้นตอนของคุณ ({targetStatuses.join(", ")}) — บังคับยืนยันตัวตนซ้ำ (Step-up Re-auth) ทุกครั้งก่อนลงนาม
-        </p>
+        <h1 className="text-2xl font-bold text-slate-800 mb-5">คิวอนุมัติคำขอใช้รถ</h1>
         {activeDelegations.length > 0 && (
           <div className="mb-4 p-3 rounded-lg bg-indigo-50 border border-indigo-200 text-xs text-indigo-900">
-            <strong>สิทธิ์ผู้รักษาราชการแทนที่กำลังมีผล:</strong>{" "}
+            <strong>รักษาราชการแทน:</strong>{" "}
             {activeDelegations
-              .map((d) => `${d.approverLevel} (คำสั่งเลขที่ ${d.orderReferenceNo})`)
+              .map(
+                (d) =>
+                  `${d.approverLevel === "DIRECTOR" ? "ผู้อำนวยการ" : "รอง ผอ."} (คำสั่ง ${d.orderReferenceNo})`
+              )
               .join(", ")}
           </div>
         )}

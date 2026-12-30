@@ -9,10 +9,10 @@ import {
   createStepUpCookie,
   getAllowedDomain,
   getDriverAllowlist,
+  OAUTH_NONCE_COOKIE,
 } from "@/lib/auth";
 import { evaluateEmailEligibility } from "@/lib/domain-rules";
 import { writeAuditLog } from "@/lib/audit";
-import { OAUTH_NONCE_COOKIE } from "../route";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);

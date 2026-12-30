@@ -32,15 +32,12 @@ export async function recordFuelExpenseAction(
   formData: FormData
 ): Promise<ActionResult<{ id: string; bahtPerKm: number | null }>> {
   try {
-    const user = await requireRole(["FLEET_CONTROLLER", "DRIVER", "REQUESTER"]);
+    const user = await requireRole(["FLEET_CONTROLLER"]);
 
     const parsed = fuelRecordSchema.safeParse({
       vehicleId: String(formData.get("vehicleId") ?? ""),
       requestId: String(formData.get("requestId") ?? ""),
-      fundingSource: String(
-        formData.get("fundingSource") ??
-          (user.role === "REQUESTER" ? "PROJECT_BUDGET" : "CENTRAL_BUDGET")
-      ),
+      fundingSource: String(formData.get("fundingSource") ?? "CENTRAL_BUDGET"),
       projectName: String(formData.get("projectName") ?? ""),
       taxInvoiceNo: String(formData.get("taxInvoiceNo") ?? ""),
       plateMatched: formData.get("plateMatched") === "true",

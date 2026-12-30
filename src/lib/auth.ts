@@ -7,6 +7,7 @@ import { evaluateEmailEligibility, type UserRole } from "./domain-rules";
 
 const SESSION_COOKIE = "smkcc_session";
 const STEPUP_COOKIE = "smkcc_stepup";
+export const OAUTH_NONCE_COOKIE = "smkcc_oauth_nonce";
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
 const STEPUP_TTL_SECONDS = 60 * 5; // 5 minutes for step-up approval confirmation
 

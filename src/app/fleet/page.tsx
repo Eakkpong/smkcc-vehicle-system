@@ -34,46 +34,51 @@ export default async function FleetPage() {
       eq(vehicles.id, vehicleAssetRegisters.vehicleId)
     );
 
+  const STATUS_TH: Record<string, string> = {
+    ACTIVE: "พร้อมใช้งาน",
+    MAINTENANCE: "ซ่อมบำรุง",
+    INACTIVE: "งดใช้งาน",
+  };
+
   return (
     <NavShell user={user}>
       <div className="max-w-4xl mx-auto">
-        <h1 className="text-2xl font-bold text-slate-900">
-          ทะเบียนรถราชการ (Strict 2-Vehicle Scope) & Odometer Baselines
+        <h1 className="text-2xl font-bold text-slate-800 mb-5">
+          ทะเบียนรถราชการ
         </h1>
-        <p className="text-sm text-slate-600 mt-1 mb-6">
-          ควบคุมเฉพาะรถราชการของวิทยาลัย 2 คัน (รถตู้ 1 คัน + รถกระบะ 1 คัน) และแยกหมายเหตุข้อมูลเก่าออกจากยอดรวมระยะทางปกติอย่างเด็ดขาด
-        </p>
 
         <div className="space-y-6">
           {fleet.map(({ vehicle, baseline, asset }) => (
             <div
               key={vehicle.id}
-              className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs"
+              className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-xs"
             >
               <div className="flex flex-wrap justify-between gap-2">
                 <div>
-                  <span className="text-xs font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">
-                    {vehicle.vehicleType === "VAN" ? "รถตู้ราชการ (VAN)" : "รถกระบะราชการ (PICKUP)"}
+                  <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800">
+                    {vehicle.vehicleType === "VAN" ? "รถตู้" : "รถกระบะ"}
                   </span>
-                  <h2 className="text-xl font-bold text-slate-900 mt-2">
+                  <h2 className="text-xl font-bold text-slate-800 mt-2">
                     {vehicle.plateNumber}
                   </h2>
-                  <p className="text-sm text-slate-600">{vehicle.brandModel}</p>
+                  <p className="text-sm text-slate-500">{vehicle.brandModel}</p>
                 </div>
-                <div className="text-xs text-slate-500 text-right space-y-1">
-                  <div>สถานะ: {vehicle.status} • {vehicle.seatCapacity} ที่นั่ง</div>
+                <div className="text-xs text-slate-500 text-right space-y-1.5">
+                  <div>
+                    {STATUS_TH[vehicle.status] ?? vehicle.status} • {vehicle.seatCapacity} ที่นั่ง
+                  </div>
                   <div className="flex gap-2 justify-end">
                     <a
                       href={`/api/documents/vehicle/${vehicle.id}/pdf?form=ANNEX_1_2`}
                       target="_blank"
-                      className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-800 text-white font-semibold"
+                      className="px-2.5 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white font-medium"
                     >
                       PDF แบบ 1/2
                     </a>
                     <a
                       href={`/api/documents/vehicle/${vehicle.id}/pdf?form=ANNEX_6`}
                       target="_blank"
-                      className="px-2.5 py-1 rounded bg-indigo-700 hover:bg-indigo-800 text-white font-semibold"
+                      className="px-2.5 py-1 rounded-md bg-indigo-700 hover:bg-indigo-800 text-white font-medium"
                     >
                       PDF แบบ 6
                     </a>
@@ -113,8 +118,8 @@ export default async function FleetPage() {
               {baseline ? (
                 <div className="mt-4 pt-4 border-t border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                   <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
-                    <div className="text-xs text-emerald-800 font-semibold">
-                      🔒 ล็อกเลขไมล์ตั้งต้น (Baseline) แล้ว
+                    <div className="text-xs text-emerald-800 font-medium">
+                      เลขไมล์ตั้งต้น (ล็อกแล้ว)
                     </div>
                     <div className="text-xl font-mono font-bold text-emerald-950 mt-1">
                       {baseline.initialOdometerKm.toLocaleString()} กม.
@@ -122,26 +127,26 @@ export default async function FleetPage() {
                     <a
                       href={`/api/files/${baseline.baselinePhotoPath}`}
                       target="_blank"
-                      className="text-xs text-emerald-700 underline mt-1 inline-block"
+                      className="text-xs text-emerald-700 hover:underline mt-1 inline-block"
                     >
-                      ดูรูปถ่ายหน้าปัด Baseline
+                      ดูรูปหน้าปัด
                     </a>
                   </div>
 
                   <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                    <div className="text-xs font-semibold text-slate-600">
-                      หมายเหตุข้อมูลเก่า/ข้อโต้แย้ง (Isolated — ไม่รวมในยอดระยะทาง)
+                    <div className="text-xs font-medium text-slate-600">
+                      หมายเหตุข้อมูลเดิม
                     </div>
                     <div className="text-xs text-slate-700 mt-1 whitespace-pre-wrap">
-                      {baseline.disputedLegacyNotes || "ไม่มีหมายเหตุข้อมูลเก่า"}
+                      {baseline.disputedLegacyNotes || "-"}
                     </div>
                   </div>
                 </div>
               ) : user.role === "FLEET_CONTROLLER" ? (
                 <BaselineLockForm vehicleId={vehicle.id} />
               ) : (
-                <div className="mt-4 p-3 rounded bg-amber-50 border border-amber-200 text-xs text-amber-800">
-                  ยังไม่ได้ล็อกเลขไมล์ตั้งต้น (ต้องดำเนินการโดย FLEET_CONTROLLER)
+                <div className="mt-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                  ยังไม่ได้บันทึกเลขไมล์ตั้งต้น
                 </div>
               )}
             </div>

@@ -163,6 +163,12 @@ export async function buildOfficialFormPdf(input: {
     vehicle ? `${vehicle.name} | ทะเบียน ${vehicle.plateNumber}` : reqRow.vehicleId
   );
   drawLine("ผู้ขอใช้รถ (Requester)", requester ? `${requester.fullName} (${requester.email})` : "-");
+  drawLine(
+    "ผู้โดยสาร (Passengers)",
+    Array.isArray(reqRow.passengerNames) && reqRow.passengerNames.length > 0
+      ? `${reqRow.passengerCount} คน (${reqRow.passengerNames.join(", ")})`
+      : `${reqRow.passengerCount} คน`
+  );
   drawLine("พนักงานขับรถ (Driver)", reqRow.driverName || "-");
   drawLine("ปลายทาง (Destination)", reqRow.destination);
   drawLine("วัตถุประสงค์ (Purpose)", reqRow.purpose);

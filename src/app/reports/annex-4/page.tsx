@@ -103,29 +103,29 @@ export default async function Annex4LogbookReportPage({
         @media print {
           @page {
             size: A4 landscape;
-            margin: 10mm;
+            margin: 8mm;
           }
           header, footer {
             display: none !important;
           }
           main {
             max-width: 100% !important;
+            width: 100% !important;
             padding: 0 !important;
             margin: 0 !important;
           }
           body {
             background: #ffffff !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
         }
       `}</style>
 
       <div className="print:hidden mb-4">
-        <h1 className="text-2xl font-bold text-slate-900">
-          สมุดบันทึกการใช้รถส่วนกลาง (แบบ 4 — ญ 11)
+        <h1 className="text-2xl font-bold text-slate-800">
+          สมุดบันทึกการใช้รถ (แบบ 4)
         </h1>
-        <p className="text-sm text-slate-600 mt-1">
-          รูปแบบเอกสารราชการมาตรฐาน (A4 แนวนอน) ดึงข้อมูลตรงจากฐานข้อมูลกลาง แยกเล่มตามทะเบียนรถแต่ละคัน
-        </p>
       </div>
 
       {selectedVehicle && (
@@ -136,11 +136,13 @@ export default async function Annex4LogbookReportPage({
         />
       )}
 
-      {/* Official Form Sheet: ญ 11 / สำนักงานปลัดกระทรวง (แบบ 4) */}
-      <div className="bg-white border border-slate-300 print:border-0 p-6 print:p-0 shadow-xs print:shadow-none text-black">
-        <div className="text-center font-bold text-base mb-2">บันทึกการใช้รถยนต์</div>
+      {/* Official Form Sheet: ญ 11 / วิทยาลัยชุมชนสมุทรสาคร (แบบ 4) */}
+      <div className="bg-white border border-slate-300 print:border-0 p-6 print:px-[10mm] print:py-[6mm] print:w-full print:box-border shadow-xs print:shadow-none text-black">
+        <div className="text-center font-bold text-base print:text-[15px] mb-2">
+          บันทึกการใช้รถยนต์
+        </div>
 
-        <div className="flex items-end justify-between text-xs mb-2">
+        <div className="flex items-end justify-between text-xs print:text-[11px] mb-2">
           <div>
             <span className="font-semibold">หมายเลขทะเบียน</span>{" "}
             <span className="inline-block border-b border-black min-w-[180px] px-2 font-semibold text-center">
@@ -148,42 +150,42 @@ export default async function Annex4LogbookReportPage({
             </span>
           </div>
           <div className="text-right leading-tight">
-            <div className="font-semibold">ญ 11</div>
-            <div>สำนักงานปลัดกระทรวง (แบบ 4)</div>
+            <div className="font-semibold">แบบ 4 (ญ 11)</div>
+            <div>วิทยาลัยชุมชนสมุทรสาคร</div>
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse border border-black text-[11px]">
+        <div className="overflow-x-auto print:overflow-visible">
+          <table className="w-full print:table-fixed border-collapse border border-black text-[11px] print:text-[10px]">
             <thead>
               <tr className="bg-[#dbe3f3] print:bg-[#dbe3f3]">
-                <th colSpan={2} className="border border-black px-1.5 py-1 text-center font-semibold">
+                <th colSpan={2} className="border border-black px-1 py-1 text-center font-semibold">
                   ออกเดินทาง
                 </th>
-                <th rowSpan={2} className="border border-black px-2 py-1 text-center font-semibold w-[14%]">
+                <th rowSpan={2} className="border border-black px-1.5 py-1 text-center font-semibold w-[13%]">
                   ผู้ใช้รถ
                 </th>
-                <th rowSpan={2} className="border border-black px-2 py-1 text-center font-semibold w-[19%]">
+                <th rowSpan={2} className="border border-black px-1.5 py-1 text-center font-semibold w-[19%]">
                   สถานที่ไป
                 </th>
-                <th rowSpan={2} className="border border-black px-1.5 py-1 text-center font-semibold w-[7%]">
+                <th rowSpan={2} className="border border-black px-1 py-1 text-center font-semibold w-[7%]">
                   เลข กม.
                 </th>
-                <th colSpan={2} className="border border-black px-1.5 py-1 text-center font-semibold">
+                <th colSpan={2} className="border border-black px-1 py-1 text-center font-semibold">
                   กลับถึงสำนักงาน
                 </th>
-                <th rowSpan={2} className="border border-black px-1.5 py-1 text-center font-semibold w-[7%]">
+                <th rowSpan={2} className="border border-black px-1 py-1 text-center font-semibold w-[7%]">
                   เลข กม.
                 </th>
-                <th rowSpan={2} className="border border-black px-1.5 py-1 text-center font-semibold w-[7%]">
+                <th rowSpan={2} className="border border-black px-1 py-1 text-center font-semibold w-[7%]">
                   ระยะทาง
                   <br />
                   กม.
                 </th>
-                <th rowSpan={2} className="border border-black px-2 py-1 text-center font-semibold w-[12%]">
+                <th rowSpan={2} className="border border-black px-1.5 py-1 text-center font-semibold w-[12%]">
                   พนักงานขับรถ
                 </th>
-                <th rowSpan={2} className="border border-black px-2 py-1 text-center font-semibold w-[12%]">
+                <th rowSpan={2} className="border border-black px-1.5 py-1 text-center font-semibold w-[13%]">
                   หมายเหตุ
                 </th>
               </tr>
@@ -213,18 +215,18 @@ export default async function Annex4LogbookReportPage({
                 ].filter(Boolean);
 
                 return (
-                  <tr key={r.requestNo} className="h-7">
+                  <tr key={r.requestNo} className="h-7 print:h-[27px]">
                     <td className="border border-black px-1 py-1 text-center whitespace-nowrap">
                       {formatThaiDateShort(depTime)}
                     </td>
                     <td className="border border-black px-1 py-1 text-center whitespace-nowrap">
                       {formatThaiTime(depTime)}
                     </td>
-                    <td className="border border-black px-1.5 py-1">
+                    <td className="border border-black px-1.5 py-1 break-words">
                       {r.requesterName ?? "-"}
                     </td>
-                    <td className="border border-black px-1.5 py-1">{r.destination}</td>
-                    <td className="border border-black px-1.5 py-1 text-right font-mono">
+                    <td className="border border-black px-1.5 py-1 break-words">{r.destination}</td>
+                    <td className="border border-black px-1 py-1 text-right font-mono">
                       {r.departureOdometerKm != null
                         ? r.departureOdometerKm.toLocaleString()
                         : ""}
@@ -235,14 +237,14 @@ export default async function Annex4LogbookReportPage({
                     <td className="border border-black px-1 py-1 text-center whitespace-nowrap">
                       {formatThaiTime(retTime)}
                     </td>
-                    <td className="border border-black px-1.5 py-1 text-right font-mono">
+                    <td className="border border-black px-1 py-1 text-right font-mono">
                       {r.returnOdometerKm != null ? r.returnOdometerKm.toLocaleString() : ""}
                     </td>
-                    <td className="border border-black px-1.5 py-1 text-right font-mono font-semibold">
+                    <td className="border border-black px-1 py-1 text-right font-mono font-semibold">
                       {r.actualDistanceKm != null ? r.actualDistanceKm.toLocaleString() : ""}
                     </td>
-                    <td className="border border-black px-1.5 py-1">{r.driverName || "-"}</td>
-                    <td className="border border-black px-1.5 py-1 text-[10px]">
+                    <td className="border border-black px-1.5 py-1 break-words">{r.driverName || "-"}</td>
+                    <td className="border border-black px-1.5 py-1 text-[10px] print:text-[9px] break-words">
                       {remarkParts.join(" | ")}
                     </td>
                   </tr>
@@ -250,7 +252,7 @@ export default async function Annex4LogbookReportPage({
               })}
 
               {Array.from({ length: emptyRowCount }).map((_, idx) => (
-                <tr key={`empty-${idx}`} className="h-7">
+                <tr key={`empty-${idx}`} className="h-7 print:h-[27px]">
                   <td className="border border-black px-1 py-1">&nbsp;</td>
                   <td className="border border-black px-1 py-1" />
                   <td className="border border-black px-1 py-1" />
@@ -269,7 +271,7 @@ export default async function Annex4LogbookReportPage({
         </div>
 
         {/* Official Sign-off Footer */}
-        <div className="mt-6 flex justify-end pr-12 text-xs">
+        <div className="mt-5 flex justify-end pr-8 text-xs print:text-[11px]">
           <div className="text-center">
             <div>
               ผู้บันทึก{" "}

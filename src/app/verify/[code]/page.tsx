@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { documentSnapshots, vehicleRequests, vehicles } from "@/db/schema";
+import { SiteFooter } from "@/components/site-footer";
 
 export default async function VerifyDocumentPage({
   params,
@@ -84,6 +85,8 @@ export default async function VerifyDocumentPage({
             </div>
           </div>
         )}
+
+        <SiteFooter compact />
       </div>
     </div>
   );

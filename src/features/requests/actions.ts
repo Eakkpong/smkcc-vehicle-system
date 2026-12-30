@@ -35,6 +35,21 @@ async function generateRequestNo(): Promise<string> {
   return `${prefix}${seq}`;
 }
 
+function parsePassengerNames(raw: FormDataEntryValue | null): string[] {
+  if (!raw || typeof raw !== "string") return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === "string")
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0)
+      .slice(0, 30);
+  } catch {
+    return [];
+  }
+}
+
 export async function createVehicleRequestAction(
   formData: FormData
 ): Promise<ActionResult<{ id: string; requestNo: string }>> {
@@ -50,6 +65,7 @@ export async function createVehicleRequestAction(
       destination: String(formData.get("destination") ?? ""),
       purpose: String(formData.get("purpose") ?? ""),
       passengerCount: formData.get("passengerCount"),
+      passengerNames: parsePassengerNames(formData.get("passengerNames")),
       driverName: String(formData.get("driverName") ?? ""),
       estimatedDistanceKm: formData.get("estimatedDistanceKm"),
       departureAt: String(formData.get("departureAt") ?? ""),
@@ -179,6 +195,7 @@ export async function createVehicleRequestAction(
           requesterId: user.id,
           driverName: data.driverName,
           passengerCount: data.passengerCount,
+          passengerNames: data.passengerNames,
           purpose: data.purpose,
           destination: data.destination,
           routeCatalogId: data.routeCatalogId || null,
@@ -400,6 +417,7 @@ export async function resubmitRevisedRequestAction(
       destination: String(formData.get("destination") ?? ""),
       purpose: String(formData.get("purpose") ?? ""),
       passengerCount: formData.get("passengerCount"),
+      passengerNames: parsePassengerNames(formData.get("passengerNames")),
       driverName: String(formData.get("driverName") ?? existing.driverName),
       estimatedDistanceKm: formData.get("estimatedDistanceKm"),
       departureAt: String(formData.get("departureAt") ?? ""),
@@ -465,6 +483,7 @@ export async function resubmitRevisedRequestAction(
           destination: data.destination.trim(),
           purpose: data.purpose.trim(),
           passengerCount: data.passengerCount,
+          passengerNames: data.passengerNames,
           estimatedDistanceKm: data.estimatedDistanceKm.toFixed(2),
           departureAt,
           returnAt,

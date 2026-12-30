@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { vehicles, routeCatalog } from "@/db/schema";
+import { vehicles, routeCatalog, users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { NavShell } from "@/components/nav-shell";
 import { RequestForm } from "@/features/requests/components/request-form";
@@ -11,25 +11,32 @@ export default async function NewRequestPage() {
   if (!user) redirect("/login");
   if (user.role === "AUDITOR_EXEC") redirect("/");
 
-  const fleetVehicles = await db.select().from(vehicles);
-  const routes = await db
-    .select()
-    .from(routeCatalog)
-    .where(eq(routeCatalog.isActive, true));
+  const [fleetVehicles, routes, activeStaff] = await Promise.all([
+    db.select().from(vehicles),
+    db.select().from(routeCatalog).where(eq(routeCatalog.isActive, true)),
+    db
+      .select({
+        id: users.id,
+        fullName: users.fullName,
+        department: users.department,
+      })
+      .from(users)
+      .where(eq(users.isActive, true))
+      .orderBy(asc(users.fullName)),
+  ]);
 
   return (
     <NavShell user={user}>
       <div className="max-w-3xl mx-auto">
-        <h1 className="text-2xl font-bold text-slate-900 mb-1">
-          ยื่นคำขอใช้รถราชการ (แบบ 3)
+        <h1 className="text-2xl font-bold text-slate-800 mb-5">
+          ขอใช้รถราชการ
         </h1>
-        <p className="text-sm text-slate-600 mb-6">
-          คำขอจะเข้าสู่ลำดับการตรวจสอบ: ผู้ควบคุมยานพาหนะ → หัวหน้างาน/รอง ผอ. → ผู้อำนวยการ ก่อนออกเดินทาง
-        </p>
 
         <RequestForm
           vehicles={fleetVehicles}
           routes={routes}
+          staffOptions={activeStaff}
+          currentUserName={user.fullName}
           isController={user.role === "FLEET_CONTROLLER"}
         />
       </div>

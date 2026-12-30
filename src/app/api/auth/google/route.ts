@@ -1,9 +1,7 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-import { buildGoogleOAuthUrl } from "@/lib/auth";
-
-export const OAUTH_NONCE_COOKIE = "smkcc_oauth_nonce";
+import { buildGoogleOAuthUrl, OAUTH_NONCE_COOKIE } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);

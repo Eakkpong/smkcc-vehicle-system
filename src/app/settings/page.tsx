@@ -50,14 +50,9 @@ export default async function SettingsPage() {
   return (
     <NavShell user={user}>
       <div className="max-w-6xl mx-auto space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            ตั้งค่าระบบ, ผู้รักษาราชการแทน และผูกบัญชี LINE OA
-          </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            จัดการสิทธิ์บุคลากร คำสั่งผู้รักษาราชการแทน และ LINE User ID สำหรับส่งแจ้งเตือนส่วนตัว
-          </p>
-        </div>
+        <h1 className="text-2xl font-bold text-slate-800">
+          ตั้งค่าระบบ
+        </h1>
 
         <DelegationManager
           staff={allUsers.map((u) => ({

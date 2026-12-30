@@ -165,6 +165,25 @@ export default async function RequestDetailPage({
             <div className="text-xs text-slate-500">วัตถุประสงค์</div>
             <div className="text-slate-800">{reqRow.purpose}</div>
           </div>
+          <div className="md:col-span-2">
+            <div className="text-xs text-slate-500">
+              ผู้โดยสาร ({reqRow.passengerCount} คน)
+            </div>
+            {Array.isArray(reqRow.passengerNames) && reqRow.passengerNames.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5 mt-1">
+                {reqRow.passengerNames.map((name, i) => (
+                  <span
+                    key={`${name}-${i}`}
+                    className="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs"
+                  >
+                    {i + 1}. {name}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <div className="text-slate-600 text-xs mt-0.5">ไม่ได้ระบุรายชื่อ</div>
+            )}
+          </div>
           <div>
             <div className="text-xs text-slate-500">กำหนดออกเดินทาง</div>
             <div className="font-medium">{formatTh(reqRow.departureAt)}</div>

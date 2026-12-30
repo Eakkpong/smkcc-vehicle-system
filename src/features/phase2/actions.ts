@@ -126,10 +126,7 @@ export async function createAccidentReportAction(
   formData: FormData
 ): Promise<ActionResult<{ id: string; reportNo: string }>> {
   try {
-    const user = await requireUser();
-    if (user.role === "AUDITOR_EXEC") {
-      return { success: false, error: "ผู้ตรวจสอบมีสิทธิ์อ่านอย่างเดียว (Read-only)" };
-    }
+    const user = await requireRole(["FLEET_CONTROLLER"]);
 
     const parsed = accidentSchema.safeParse({
       vehicleId: String(formData.get("vehicleId") ?? ""),

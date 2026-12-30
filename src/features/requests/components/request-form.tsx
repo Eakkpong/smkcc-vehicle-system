@@ -3,15 +3,23 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createVehicleRequestAction } from "@/features/requests/actions";
+import {
+  PassengerPicker,
+  type StaffOption,
+} from "@/features/requests/components/passenger-picker";
 import type { RouteCatalogItem, Vehicle } from "@/db/schema";
 
 export function RequestForm({
   vehicles,
   routes,
+  staffOptions,
+  currentUserName,
   isController,
 }: {
   vehicles: Vehicle[];
   routes: RouteCatalogItem[];
+  staffOptions: StaffOption[];
+  currentUserName: string;
   isController: boolean;
 }) {
   const router = useRouter();
@@ -20,6 +28,7 @@ export function RequestForm({
   const [routeId, setRouteId] = useState("");
   const [destination, setDestination] = useState("");
   const [estimatedKm, setEstimatedKm] = useState("");
+  const [passengerCount, setPassengerCount] = useState(1);
   const [overnightParking, setOvernightParking] = useState<"IN_CAMPUS" | "OFF_CAMPUS_APPROVED">(
     "IN_CAMPUS"
   );
@@ -62,7 +71,7 @@ export function RequestForm({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1">
-            เลือกรถราชการ (2 คันของวิทยาลัย) *
+            เลือกรถ *
           </label>
           <select
             name="vehicleId"
@@ -72,7 +81,7 @@ export function RequestForm({
             <option value="">-- เลือกรถ --</option>
             {vehicles.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.vehicleType === "VAN" ? "[รถตู้]" : "[รถกระบะ]"} {v.plateNumber} — {v.brandModel}
+                {v.vehicleType === "VAN" ? "รถตู้" : "รถกระบะ"} {v.plateNumber} ({v.brandModel})
               </option>
             ))}
           </select>
@@ -80,7 +89,7 @@ export function RequestForm({
 
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1">
-            เส้นทางมาตรฐาน (Route Catalog — เฟส 1)
+            เส้นทางมาตรฐาน
           </label>
           <select
             name="routeCatalogId"
@@ -88,7 +97,7 @@ export function RequestForm({
             onChange={(e) => handleRouteChange(e.target.value)}
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           >
-            <option value="">-- กำหนดปลายทางและระยะทางประเมินเอง --</option>
+            <option value="">-- กำหนดเอง --</option>
             {routes.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name} ({r.standardDistanceKm} กม.)
@@ -101,7 +110,7 @@ export function RequestForm({
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="md:col-span-2">
           <label className="block text-sm font-medium text-slate-700 mb-1">
-            สถานที่ปลายทาง *
+            ปลายทาง *
           </label>
           <input
             name="destination"
@@ -128,21 +137,18 @@ export function RequestForm({
             placeholder="เช่น 42"
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
-          <p className="text-[11px] text-slate-500 mt-1">
-            ค่านี้จะถูกล็อก (Frozen) เมื่อผู้อำนวยการอนุมัติ และแยกจากระยะทางจริง
-          </p>
         </div>
       </div>
 
       <div>
         <label className="block text-sm font-medium text-slate-700 mb-1">
-          วัตถุประสงค์ / ภารกิจราชการ *
+          วัตถุประสงค์ *
         </label>
         <textarea
           name="purpose"
           required
           rows={3}
-          placeholder="ระบุรายละเอียดภารกิจราชการ เลขที่หนังสือเชิญ (ถ้ามี)"
+          placeholder="ระบุรายละเอียดภารกิจ หรือเลขที่หนังสือเชิญ (ถ้ามี)"
           className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
         />
       </div>
@@ -150,7 +156,7 @@ export function RequestForm({
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1">
-            วัน-เวลาออกเดินทาง *
+            วันเวลาออกเดินทาง *
           </label>
           <input
             name="departureAt"
@@ -161,7 +167,7 @@ export function RequestForm({
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1">
-            วัน-เวลากำหนดกลับ *
+            วันเวลากลับ *
           </label>
           <input
             name="returnAt"
@@ -178,13 +184,21 @@ export function RequestForm({
             name="passengerCount"
             type="number"
             min={1}
-            max={15}
-            defaultValue={2}
+            max={20}
+            value={passengerCount}
+            onChange={(e) => setPassengerCount(Math.max(1, Number(e.target.value) || 1))}
             required
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
         </div>
       </div>
+
+      <PassengerPicker
+        initialPassengers={currentUserName ? [currentUserName] : []}
+        staffOptions={staffOptions}
+        currentUserName={currentUserName}
+        onCountSync={(count) => setPassengerCount(count)}
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
@@ -199,22 +213,20 @@ export function RequestForm({
             }
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           >
-            <option value="IN_CAMPUS">จอดภายในวิทยาลัย (IN_CAMPUS)</option>
-            <option value="OFF_CAMPUS_APPROVED">
-              จอดนอกวิทยาลัยที่ได้รับอนุญาต (OFF_CAMPUS_APPROVED)
-            </option>
+            <option value="IN_CAMPUS">จอดภายในวิทยาลัย</option>
+            <option value="OFF_CAMPUS_APPROVED">จอดค้างคืนนอกวิทยาลัย</option>
           </select>
         </div>
 
         {overnightParking === "OFF_CAMPUS_APPROVED" && (
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              ระบุสถานที่จอดค้างคืนนอกวิทยาลัย *
+              สถานที่จอดค้างคืน *
             </label>
             <input
               name="overnightLocation"
               required
-              placeholder="เช่น โรงแรม/สถานที่ราชการที่ปลอดภัย"
+              placeholder="เช่น โรงแรม หรือสถานที่ราชการ"
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
@@ -222,32 +234,33 @@ export function RequestForm({
       </div>
 
       {/* Emergency Retroactive Section */}
-      <div className="border border-rose-200 bg-rose-50/50 rounded-lg p-4">
-        <label className="flex items-center gap-2 text-sm font-semibold text-rose-900 cursor-pointer">
+      <div className="border border-rose-200 bg-rose-50/40 rounded-lg p-4">
+        <label className="flex items-center gap-2 text-sm font-medium text-rose-900 cursor-pointer">
           <input
             type="checkbox"
             checked={isEmergency}
             onChange={(e) => setIsEmergency(e.target.checked)}
           />
-          กรณีฉุกเฉินย้อนหลัง (EMERGENCY_RETROACTIVE) — ต้องระบุเหตุผลและแนบหลักฐาน
+          ขอใช้รถฉุกเฉินย้อนหลัง
         </label>
 
         {isEmergency && (
           <div className="mt-3 space-y-3">
             <div>
               <label className="block text-xs font-medium text-rose-900 mb-1">
-                เหตุผลความจำเป็นเร่งด่วน (อย่างน้อย 10 ตัวอักษร) *
+                เหตุผลความจำเป็น *
               </label>
               <textarea
                 name="emergencyReason"
                 required
                 rows={2}
-                className="w-full rounded border border-rose-300 bg-white px-3 py-2 text-sm"
+                placeholder="ระบุเหตุผลอย่างน้อย 10 ตัวอักษร"
+                className="w-full rounded-lg border border-rose-300 bg-white px-3 py-2 text-sm"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-rose-900 mb-1">
-                แนบภาพหลักฐานประกอบ (คำสั่งด่วน/ภาพเหตุการณ์) *
+                แนบภาพหลักฐาน *
               </label>
               <input
                 name="emergencyEvidence"
@@ -263,14 +276,14 @@ export function RequestForm({
 
       {/* Controller Override Section */}
       {isController && (
-        <div className="border border-amber-300 bg-amber-50 rounded-lg p-4">
-          <label className="block text-xs font-semibold text-amber-900 mb-1">
-            เหตุผลการ Override การจองชน (เฉพาะ FLEET_CONTROLLER เมื่อจำเป็นต้องแทรกคิว)
+        <div className="border border-amber-200 bg-amber-50/60 rounded-lg p-4">
+          <label className="block text-xs font-medium text-amber-900 mb-1">
+            เหตุผลกรณีแทรกคิวชน (เฉพาะผู้ควบคุมยานพาหนะ)
           </label>
           <input
             name="overrideReason"
-            placeholder="เว้นว่างหากไม่มีคิวชน (หากชนต้องระบุเหตุผลอย่างน้อย 10 ตัวอักษร)"
-            className="w-full rounded border border-amber-300 bg-white px-3 py-2 text-sm"
+            placeholder="เว้นว่างหากไม่มีคิวชน"
+            className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm"
           />
         </div>
       )}
@@ -279,9 +292,9 @@ export function RequestForm({
         <button
           type="submit"
           disabled={isPending}
-          className="px-5 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm cursor-pointer disabled:opacity-50"
+          className="px-5 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-medium text-sm cursor-pointer disabled:opacity-50 transition-colors"
         >
-          {isPending ? "กำลังบันทึกคำขอ..." : "ยื่นคำขอใช้รถราชการ"}
+          {isPending ? "กำลังบันทึก..." : "ส่งคำขอใช้รถ"}
         </button>
       </div>
     </form>

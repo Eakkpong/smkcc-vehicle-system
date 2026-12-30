@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { tripLogs, vehicleRequests, vehicles, users } from "@/db/schema";
 import { STATUS_META } from "@/lib/domain-rules";
 import { PublicDriverJobConsole } from "@/features/trips/components/public-driver-job-console";
+import { SiteFooter } from "@/components/site-footer";
 
 function formatTh(d: Date): string {
   return new Intl.DateTimeFormat("th-TH", {
@@ -98,6 +99,8 @@ export default async function PublicDriverJobPage({
           variancePct={trip.variancePct ?? null}
           varianceFlag={trip.varianceFlag}
         />
+
+        <SiteFooter compact />
       </div>
     </div>
   );

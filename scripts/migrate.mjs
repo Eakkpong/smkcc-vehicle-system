@@ -16,6 +16,7 @@ async function main() {
     "0002_driver_job_token.sql",
     "0003_phase2_and_revision.sql",
     "0004_fuel_funding_source.sql",
+    "0005_passenger_names.sql",
   ];
 
   console.log("Running SMKCC Vehicle System production migrations...");

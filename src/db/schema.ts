@@ -194,6 +194,7 @@ export const vehicleRequests = pgTable(
     assignedDriverId: uuid("assigned_driver_id").references(() => users.id),
     driverName: varchar("driver_name", { length: 255 }).notNull().default(""),
     passengerCount: integer("passenger_count").notNull().default(1),
+    passengerNames: jsonb("passenger_names").$type<string[]>().notNull().default([]),
     purpose: text("purpose").notNull(),
     destination: varchar("destination", { length: 500 }).notNull(),
     routeCatalogId: uuid("route_catalog_id").references(() => routeCatalog.id),
