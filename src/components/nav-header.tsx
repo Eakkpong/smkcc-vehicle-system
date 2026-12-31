@@ -21,8 +21,16 @@ export function NavHeader({
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname.startsWith(href);
+  const isActive = (href: string) => {
+    if (href === "/") return pathname === "/";
+    if (href === "/requests") {
+      return (
+        pathname === "/requests" ||
+        (pathname.startsWith("/requests/") && !pathname.startsWith("/requests/new"))
+      );
+    }
+    return pathname.startsWith(href);
+  };
 
   return (
     <header className="sticky top-0 z-30 shadow-xs print:hidden">

@@ -2,11 +2,15 @@
 
 import crypto from "crypto";
 import { revalidatePath } from "next/cache";
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { vehicleRequests, vehicles, users, tripLogs, delegations } from "@/db/schema";
 import { requireUser, verifyStepUpForUser } from "@/lib/auth";
-import { getNextApprovalTransition } from "@/lib/domain-rules";
+import {
+  ACTIVE_BOOKING_STATUSES,
+  getNextApprovalTransition,
+  hasTimeOverlap,
+} from "@/lib/domain-rules";
 import { writeApprovalEvent, writeAuditLog } from "@/lib/audit";
 import { freezeDocumentSnapshot } from "@/features/documents/pdf-generator";
 import {
@@ -29,6 +33,7 @@ export async function processApprovalAction(input: {
   requestId: string;
   decision: "APPROVE" | "REJECT" | "RETURN_FOR_REVISION";
   comment?: string;
+  assignedVehicleId?: string;
   assignedDriverId?: string;
   driverName?: string;
 }): Promise<ActionResult<{ newStatus: string }>> {
@@ -124,10 +129,66 @@ export async function processApprovalAction(input: {
       : "";
     const finalComment = `${delegationNote}${parsed.data.comment ?? ""}`.trim() || null;
 
+    let resolvedVehicleId = reqRow.vehicleId;
+    let vehicleReassignNote = "";
+    let oldPlateNumber = "";
+    let newPlateNumber = "";
+
     let resolvedDriverId = reqRow.assignedDriverId;
     let resolvedDriverName = reqRow.driverName;
 
     if (user.role === "FLEET_CONTROLLER" && isApprove) {
+      if (parsed.data.assignedVehicleId && parsed.data.assignedVehicleId !== reqRow.vehicleId) {
+        const [oldVehicle] = await db
+          .select()
+          .from(vehicles)
+          .where(eq(vehicles.id, reqRow.vehicleId))
+          .limit(1);
+        const [newVehicle] = await db
+          .select()
+          .from(vehicles)
+          .where(eq(vehicles.id, parsed.data.assignedVehicleId))
+          .limit(1);
+
+        if (!newVehicle) {
+          return { success: false, error: "ไม่พบรถราชการที่เลือกเปลี่ยนในระบบ" };
+        }
+
+        // Concurrency-safe conflict check on the newly assigned vehicle
+        const conflictCheck = await db.transaction(async (tx) => {
+          await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${newVehicle.id}))`);
+          const activeOnNew = await tx
+            .select()
+            .from(vehicleRequests)
+            .where(
+              and(
+                eq(vehicleRequests.vehicleId, newVehicle.id),
+                inArray(vehicleRequests.status, [...ACTIVE_BOOKING_STATUSES])
+              )
+            );
+          const conflict = activeOnNew.find(
+            (item) =>
+              item.id !== reqRow.id &&
+              hasTimeOverlap(reqRow.departureAt, reqRow.returnAt, item.departureAt, item.returnAt)
+          );
+          if (conflict) {
+            return {
+              error: `ไม่สามารถเปลี่ยนเป็นรถ ${newVehicle.plateNumber} ได้ เนื่องจากคิวชนกับคำขอ ${conflict.requestNo}`,
+            };
+          }
+          return { ok: true };
+        });
+
+        if ("error" in conflictCheck && conflictCheck.error) {
+          return { success: false, error: conflictCheck.error };
+        }
+
+        resolvedVehicleId = newVehicle.id;
+        oldPlateNumber = oldVehicle?.plateNumber ?? reqRow.vehicleId;
+        newPlateNumber = newVehicle.plateNumber;
+        vehicleReassignNote = `[ผู้ควบคุมยานพาหนะจัดเปลี่ยนรถจาก ${oldPlateNumber} → ${newPlateNumber}] `;
+      }
+
       if (parsed.data.assignedDriverId) {
         const [driverUser] = await db
           .select()
@@ -143,11 +204,15 @@ export async function processApprovalAction(input: {
       }
     }
 
+    const finalCommentWithVehicle =
+      `${vehicleReassignNote}${finalComment ?? ""}`.trim() || null;
+
     const isFinalApproval = isApprove && nextStatus === "APPROVED";
 
     await db
       .update(vehicleRequests)
       .set({
+        vehicleId: resolvedVehicleId,
         status: nextStatus,
         revisionComment: isReturn ? parsed.data.comment?.trim() ?? null : reqRow.revisionComment,
         assignedDriverId: resolvedDriverId,
@@ -164,7 +229,7 @@ export async function processApprovalAction(input: {
       step: transition.stepName,
       actorId: user.id,
       action: isReturn ? "RETURN_FOR_REVISION" : isApprove ? "APPROVE" : "REJECT",
-      comment: finalComment,
+      comment: finalCommentWithVehicle,
       reauthMethod: stepUp.method ?? "REAUTH",
       reauthVerifiedAt: stepUp.verifiedAt ?? new Date(),
     });
@@ -178,15 +243,37 @@ export async function processApprovalAction(input: {
         : isApprove
           ? `APPROVE_${transition.stepName}`
           : `REJECT_${transition.stepName}`,
-      beforeJson: { status: reqRow.status },
+      beforeJson: {
+        status: reqRow.status,
+        vehicleId: reqRow.vehicleId,
+        ...(oldPlateNumber ? { plateNumber: oldPlateNumber } : {}),
+      },
       afterJson: {
         status: nextStatus,
+        vehicleId: resolvedVehicleId,
+        ...(newPlateNumber ? { plateNumber: newPlateNumber } : {}),
         assignedDriverId: resolvedDriverId,
         driverName: resolvedDriverName,
         delegationOrderNo: matchingDelegation?.orderReferenceNo ?? null,
       },
-      reason: finalComment,
+      reason: finalCommentWithVehicle,
     });
+
+    // Notify requester via LINE OA if Fleet Controller reassigned the vehicle
+    if (vehicleReassignNote && isApprove) {
+      const [requester] = await db
+        .select()
+        .from(users)
+        .where(eq(users.id, reqRow.requesterId))
+        .limit(1);
+
+      await sendStatusAlert({
+        lineUserId: requester?.lineUserId,
+        title: `คำขอใช้รถ ${reqRow.requestNo} มีการปรับเปลี่ยนรถ`,
+        detail: `ผู้ควบคุมยานพาหนะจัดเปลี่ยนรถจาก ${oldPlateNumber} เป็น ${newPlateNumber} และส่งต่อเพื่ออนุมัติแล้ว`,
+        deepLinkPath: `/requests/${reqRow.id}`,
+      });
+    }
 
     // Notify requester via LINE OA when returned for revision
     if (isReturn) {
@@ -214,7 +301,7 @@ export async function processApprovalAction(input: {
       const [vehicle] = await db
         .select()
         .from(vehicles)
-        .where(eq(vehicles.id, reqRow.vehicleId))
+        .where(eq(vehicles.id, resolvedVehicleId))
         .limit(1);
 
       const [requester] = await db
@@ -280,7 +367,7 @@ export async function processApprovalAction(input: {
       const [vehicle] = await db
         .select()
         .from(vehicles)
-        .where(eq(vehicles.id, reqRow.vehicleId))
+        .where(eq(vehicles.id, resolvedVehicleId))
         .limit(1);
 
       const [requester] = await db
@@ -323,6 +410,83 @@ export async function processApprovalAction(input: {
     return {
       success: false,
       error: error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการอนุมัติ",
+    };
+  }
+}
+
+export async function resendFleetGroupJobAction(
+  requestId: string
+): Promise<ActionResult<{ sent: boolean }>> {
+  try {
+    const user = await requireUser();
+    if (user.role !== "FLEET_CONTROLLER") {
+      return { success: false, error: "เฉพาะผู้ควบคุมยานพาหนะเท่านั้นที่ส่งใบงานซ้ำได้" };
+    }
+
+    const [reqRow] = await db
+      .select()
+      .from(vehicleRequests)
+      .where(eq(vehicleRequests.id, requestId))
+      .limit(1);
+
+    if (!reqRow) {
+      return { success: false, error: "ไม่พบคำขอใช้รถ" };
+    }
+
+    if (!["APPROVED", "DRIVER_ACKNOWLEDGED", "IN_USE"].includes(reqRow.status)) {
+      return { success: false, error: "ส่งใบงานซ้ำได้เฉพาะคำขอที่อนุมัติแล้วหรือกำลังเดินทาง" };
+    }
+
+    const [trip] = await db
+      .select()
+      .from(tripLogs)
+      .where(eq(tripLogs.requestId, reqRow.id))
+      .limit(1);
+
+    if (!trip?.driverAccessToken) {
+      return { success: false, error: "ไม่พบลิงก์ใบงานของพนักงานขับรถ" };
+    }
+
+    const [vehicle] = await db
+      .select()
+      .from(vehicles)
+      .where(eq(vehicles.id, reqRow.vehicleId))
+      .limit(1);
+
+    const [requester] = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, reqRow.requesterId))
+      .limit(1);
+
+    await sendFleetGroupJobDispatch({
+      requestId: reqRow.id,
+      requestNo: reqRow.requestNo,
+      driverAccessToken: trip.driverAccessToken,
+      vehicleName: vehicle?.name ?? "รถราชการ",
+      plateNumber: vehicle?.plateNumber ?? "-",
+      driverName: trip.driverDisplayName || reqRow.driverName || "รอระบุ",
+      requesterName: requester?.fullName ?? "-",
+      destination: reqRow.destination,
+      purpose: reqRow.purpose,
+      departureAtText: formatTh(reqRow.departureAt),
+      returnAtText: formatTh(reqRow.returnAt),
+      estimatedDistanceKm: reqRow.estimatedDistanceKm,
+    });
+
+    await writeAuditLog({
+      actorId: user.id,
+      entityType: "VEHICLE_REQUEST",
+      entityId: reqRow.id,
+      action: "RESEND_LINE_DRIVER_JOB",
+      afterJson: { requestNo: reqRow.requestNo },
+    });
+
+    return { success: true, data: { sent: true } };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "ไม่สามารถส่งใบงานซ้ำเข้า LINE ได้",
     };
   }
 }

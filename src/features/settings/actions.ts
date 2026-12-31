@@ -20,7 +20,14 @@ const createDelegationSchema = z.object({
 
 const updateStaffSchema = z.object({
   userId: z.string().uuid(),
-  role: z.enum(["REQUESTER", "DRIVER", "FLEET_CONTROLLER", "APPROVER", "AUDITOR_EXEC"]),
+  role: z.enum([
+    "REQUESTER",
+    "DRIVER",
+    "FLEET_CONTROLLER",
+    "APPROVER",
+    "AUDITOR_EXEC",
+    "SYSTEM_ADMIN",
+  ]),
   approverLevel: z.enum(["SUPERVISOR_DEPUTY", "DIRECTOR"]).nullable(),
   lineUserId: z.string().max(128).optional().default(""),
 });
@@ -34,7 +41,7 @@ export async function createDelegationAction(input: {
   expiresAt: string;
 }): Promise<ActionResult<{ id: string }>> {
   try {
-    const actor = await requireRole(["FLEET_CONTROLLER", "APPROVER"]);
+    const actor = await requireRole(["FLEET_CONTROLLER", "APPROVER", "SYSTEM_ADMIN"]);
     const parsed = createDelegationSchema.safeParse(input);
     if (!parsed.success) {
       return { success: false, error: parsed.error.issues[0]?.message ?? "ข้อมูลไม่ถูกต้อง" };
@@ -89,7 +96,7 @@ export async function revokeDelegationAction(
   delegationId: string
 ): Promise<ActionResult<{ revoked: boolean }>> {
   try {
-    const actor = await requireRole(["FLEET_CONTROLLER", "APPROVER"]);
+    const actor = await requireRole(["FLEET_CONTROLLER", "APPROVER", "SYSTEM_ADMIN"]);
     await db
       .update(delegations)
       .set({ isActive: false })
@@ -116,12 +123,12 @@ export async function revokeDelegationAction(
 
 export async function updateStaffRoleAndLineAction(input: {
   userId: string;
-  role: "REQUESTER" | "DRIVER" | "FLEET_CONTROLLER" | "APPROVER" | "AUDITOR_EXEC";
+  role: "REQUESTER" | "DRIVER" | "FLEET_CONTROLLER" | "APPROVER" | "AUDITOR_EXEC" | "SYSTEM_ADMIN";
   approverLevel: "SUPERVISOR_DEPUTY" | "DIRECTOR" | null;
   lineUserId?: string;
 }): Promise<ActionResult<{ updated: boolean }>> {
   try {
-    const actor = await requireRole(["FLEET_CONTROLLER"]);
+    const actor = await requireRole(["SYSTEM_ADMIN"]);
     const parsed = updateStaffSchema.safeParse(input);
     if (!parsed.success) {
       return { success: false, error: parsed.error.issues[0]?.message ?? "ข้อมูลไม่ถูกต้อง" };
@@ -193,7 +200,7 @@ export async function createRouteCatalogAction(input: {
   notes?: string;
 }): Promise<ActionResult<{ id: string }>> {
   try {
-    const actor = await requireRole(["FLEET_CONTROLLER"]);
+    const actor = await requireRole(["FLEET_CONTROLLER", "SYSTEM_ADMIN"]);
     const parsed = routeCatalogSchema.safeParse(input);
     if (!parsed.success) {
       return { success: false, error: parsed.error.issues[0]?.message ?? "ข้อมูลเส้นทางไม่ถูกต้อง" };
@@ -239,7 +246,7 @@ export async function toggleRouteCatalogAction(
   nextActive: boolean
 ): Promise<ActionResult<{ isActive: boolean }>> {
   try {
-    const actor = await requireRole(["FLEET_CONTROLLER"]);
+    const actor = await requireRole(["FLEET_CONTROLLER", "SYSTEM_ADMIN"]);
     await db
       .update(routeCatalog)
       .set({ isActive: nextActive })
@@ -314,7 +321,7 @@ export async function importPersonnelCsvAction(
   formData: FormData
 ): Promise<ActionResult<{ created: number; updated: number; skipped: number }>> {
   try {
-    const actor = await requireRole(["FLEET_CONTROLLER"]);
+    const actor = await requireRole(["SYSTEM_ADMIN"]);
     const file = formData.get("file");
 
     if (!(file instanceof File) || file.size === 0) {
@@ -440,7 +447,7 @@ export async function toggleStaffActiveAction(
   nextActive: boolean
 ): Promise<ActionResult<{ isActive: boolean }>> {
   try {
-    const actor = await requireRole(["FLEET_CONTROLLER"]);
+    const actor = await requireRole(["SYSTEM_ADMIN"]);
     if (actor.id === userId && !nextActive) {
       return { success: false, error: "ไม่สามารถปิดใช้งานบัญชีของตัวเองได้" };
     }

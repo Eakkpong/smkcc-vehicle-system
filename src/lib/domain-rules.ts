@@ -3,7 +3,8 @@ export type UserRole =
   | "DRIVER"
   | "FLEET_CONTROLLER"
   | "APPROVER"
-  | "AUDITOR_EXEC";
+  | "AUDITOR_EXEC"
+  | "SYSTEM_ADMIN";
 
 export type ApproverLevel = "SUPERVISOR_DEPUTY" | "DIRECTOR" | null;
 

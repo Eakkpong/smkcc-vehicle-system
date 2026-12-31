@@ -31,9 +31,12 @@ export async function GET(
     return NextResponse.json({ error: "Invalid path" }, { status: 400 });
   }
 
-  const isPrivileged = ["FLEET_CONTROLLER", "APPROVER", "AUDITOR_EXEC"].includes(
-    user.role
-  );
+  const isPrivileged = [
+    "FLEET_CONTROLLER",
+    "APPROVER",
+    "AUDITOR_EXEC",
+    "SYSTEM_ADMIN",
+  ].includes(user.role);
 
   if (!isPrivileged) {
     // Anti-IDOR check: verify the requested file belongs to this user's own records

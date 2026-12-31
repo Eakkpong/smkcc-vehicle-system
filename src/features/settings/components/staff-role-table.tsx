@@ -214,6 +214,7 @@ export function StaffRoleTable({
                 <option value="APPROVER">ผู้อนุมัติ</option>
                 <option value="AUDITOR_EXEC">ผู้ตรวจสอบ/ผู้บริหาร</option>
                 <option value="DRIVER">พนักงานขับรถ</option>
+                <option value="SYSTEM_ADMIN">แอดมินระบบ (IT)</option>
               </select>
             </div>
 

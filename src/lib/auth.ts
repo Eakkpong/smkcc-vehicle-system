@@ -12,9 +12,16 @@ const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
 const STEPUP_TTL_SECONDS = 60 * 5; // 5 minutes for step-up approval confirmation
 
 function getSecretKey(): Uint8Array {
-  const secret =
-    process.env.AUTH_SECRET ?? "dev-only-insecure-secret-change-me-in-production-32chars";
-  return new TextEncoder().encode(secret);
+  const secret = process.env.AUTH_SECRET;
+  if (process.env.NODE_ENV === "production") {
+    if (!secret || secret.length < 32) {
+      throw new Error("AUTH_SECRET must be set (>= 32 chars) in production");
+    }
+    return new TextEncoder().encode(secret);
+  }
+  return new TextEncoder().encode(
+    secret ?? "dev-only-insecure-secret-change-me-in-production-32chars"
+  );
 }
 
 export function getAllowedDomain(): string {

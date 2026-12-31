@@ -165,9 +165,11 @@ export async function buildOfficialFormPdf(input: {
   drawLine("ผู้ขอใช้รถ (Requester)", requester ? `${requester.fullName} (${requester.email})` : "-");
   drawLine(
     "ผู้โดยสาร (Passengers)",
-    Array.isArray(reqRow.passengerNames) && reqRow.passengerNames.length > 0
-      ? `${reqRow.passengerCount} คน (${reqRow.passengerNames.join(", ")})`
-      : `${reqRow.passengerCount} คน`
+    reqRow.passengerCount === 0
+      ? "ไม่มีผู้โดยสาร (เฉพาะพนักงานขับรถ)"
+      : Array.isArray(reqRow.passengerNames) && reqRow.passengerNames.length > 0
+        ? `${reqRow.passengerCount} คน (${reqRow.passengerNames.join(", ")})`
+        : `${reqRow.passengerCount} คน`
   );
   drawLine("พนักงานขับรถ (Driver)", reqRow.driverName || "-");
   drawLine("ปลายทาง (Destination)", reqRow.destination);

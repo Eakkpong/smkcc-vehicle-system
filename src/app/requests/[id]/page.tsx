@@ -14,6 +14,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { STATUS_META } from "@/lib/domain-rules";
 import { NavShell } from "@/components/nav-shell";
 import { VoidCancelBox } from "@/features/requests/components/void-cancel-box";
+import { ResendLineJobButton } from "@/features/requests/components/resend-line-job-button";
 
 function formatTh(d: Date | null | undefined): string {
   if (!d) return "-";
@@ -104,6 +105,14 @@ export default async function RequestDetailPage({
           </div>
 
           <div className="flex flex-wrap gap-2">
+            {user.role !== "AUDITOR_EXEC" && (
+              <Link
+                href={`/requests/new?copyFrom=${reqRow.id}`}
+                className="px-3 py-2 rounded-lg border border-emerald-700 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold transition-colors"
+              >
+                จองซ้ำจากใบนี้
+              </Link>
+            )}
             <a
               href={`/api/documents/${reqRow.id}/pdf?form=ANNEX_3`}
               target="_blank"
@@ -120,7 +129,8 @@ export default async function RequestDetailPage({
                 เปิด PDF แบบ 4
               </a>
             )}
-            {trip?.driverAccessToken &&
+            {user.role === "FLEET_CONTROLLER" &&
+              trip?.driverAccessToken &&
               ["APPROVED", "DRIVER_ACKNOWLEDGED", "IN_USE", "COMPLETED"].includes(
                 reqRow.status
               ) && (
@@ -129,8 +139,13 @@ export default async function RequestDetailPage({
                   target="_blank"
                   className="px-3 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold"
                 >
-                  เปิดลิงก์ใบงาน พขร. (LINE ไม่ต้องล็อกอิน)
+                  ใบงาน พขร.
                 </Link>
+              )}
+            {user.role === "FLEET_CONTROLLER" &&
+              trip?.driverAccessToken &&
+              ["APPROVED", "DRIVER_ACKNOWLEDGED", "IN_USE"].includes(reqRow.status) && (
+                <ResendLineJobButton requestId={reqRow.id} />
               )}
           </div>
         </div>
@@ -167,9 +182,13 @@ export default async function RequestDetailPage({
           </div>
           <div className="md:col-span-2">
             <div className="text-xs text-slate-500">
-              ผู้โดยสาร ({reqRow.passengerCount} คน)
+              ผู้โดยสาร ({reqRow.passengerCount === 0 ? "เฉพาะ พขร." : `${reqRow.passengerCount} คน`})
             </div>
-            {Array.isArray(reqRow.passengerNames) && reqRow.passengerNames.length > 0 ? (
+            {reqRow.passengerCount === 0 ? (
+              <div className="text-slate-600 text-xs mt-0.5">
+                ไม่มีผู้โดยสาร (เฉพาะพนักงานขับรถ)
+              </div>
+            ) : Array.isArray(reqRow.passengerNames) && reqRow.passengerNames.length > 0 ? (
               <div className="flex flex-wrap gap-1.5 mt-1">
                 {reqRow.passengerNames.map((name, i) => (
                   <span

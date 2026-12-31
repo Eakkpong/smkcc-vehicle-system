@@ -29,7 +29,11 @@ function formatThCsv(date: Date | null | undefined): string {
 }
 
 function csvCell(val: unknown): string {
-  const s = val == null ? "" : String(val);
+  let s = val == null ? "" : String(val);
+  // Neutralize Excel/CSV Formula Injection (OWASP CSV Injection defense)
+  if (/^[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`;
+  }
   if (/[",\r\n]/.test(s)) {
     return `"${s.replace(/"/g, '""')}"`;
   }
@@ -47,7 +51,7 @@ function toCsvWithBom(headers: string[], rows: unknown[][]): string {
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!["AUDITOR_EXEC", "FLEET_CONTROLLER", "APPROVER"].includes(user.role)) {
+  if (!["AUDITOR_EXEC", "FLEET_CONTROLLER", "APPROVER", "SYSTEM_ADMIN"].includes(user.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

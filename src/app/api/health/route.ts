@@ -15,13 +15,12 @@ export async function GET() {
       },
       { status: 200 }
     );
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       {
         status: "degraded",
         service: "smkcc-vehicle-system",
         database: "disconnected",
-        error: error instanceof Error ? error.message : "Unknown DB error",
         timestamp: new Date().toISOString(),
       },
       { status: 503 }

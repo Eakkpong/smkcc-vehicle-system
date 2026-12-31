@@ -16,6 +16,9 @@ export async function GET(
   }
 
   const { id } = await context.params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    return NextResponse.json({ error: "Invalid request ID" }, { status: 400 });
+  }
   const { searchParams } = new URL(request.url);
   const formType = searchParams.get("form") === "ANNEX_4" ? "ANNEX_4" : "ANNEX_3";
 

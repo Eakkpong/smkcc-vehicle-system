@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createVehicleRequestAction } from "@/features/requests/actions";
 import {
@@ -9,30 +9,125 @@ import {
 } from "@/features/requests/components/passenger-picker";
 import type { RouteCatalogItem, Vehicle } from "@/db/schema";
 
+export interface RequestFormInitialValues {
+  vehicleId?: string;
+  routeCatalogId?: string;
+  destination?: string;
+  estimatedDistanceKm?: string;
+  purpose?: string;
+  departureAt?: string;
+  returnAt?: string;
+  passengerCount?: number;
+  passengerNames?: string[];
+  overnightParking?: "IN_CAMPUS" | "OFF_CAMPUS_APPROVED";
+  overnightLocation?: string;
+  copiedFromNo?: string;
+}
+
+interface AvailabilityResult {
+  available: boolean;
+  invalidRange?: boolean;
+  conflicts: {
+    requestNo: string;
+    destination: string;
+    departureText: string;
+    returnText: string;
+  }[];
+}
+
 export function RequestForm({
   vehicles,
   routes,
   staffOptions,
   currentUserName,
   isController,
+  initialValues,
 }: {
   vehicles: Vehicle[];
   routes: RouteCatalogItem[];
   staffOptions: StaffOption[];
   currentUserName: string;
   isController: boolean;
+  initialValues?: RequestFormInitialValues;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [routeId, setRouteId] = useState("");
-  const [destination, setDestination] = useState("");
-  const [estimatedKm, setEstimatedKm] = useState("");
-  const [passengerCount, setPassengerCount] = useState(1);
-  const [overnightParking, setOvernightParking] = useState<"IN_CAMPUS" | "OFF_CAMPUS_APPROVED">(
-    "IN_CAMPUS"
+
+  const [vehicleId, setVehicleId] = useState(initialValues?.vehicleId ?? "");
+  const [routeId, setRouteId] = useState(initialValues?.routeCatalogId ?? "");
+  const [destination, setDestination] = useState(initialValues?.destination ?? "");
+  const [estimatedKm, setEstimatedKm] = useState(initialValues?.estimatedDistanceKm ?? "");
+  const [purpose, setPurpose] = useState(initialValues?.purpose ?? "");
+  const [departureAt, setDepartureAt] = useState(initialValues?.departureAt ?? "");
+  const [returnAt, setReturnAt] = useState(initialValues?.returnAt ?? "");
+
+  const defaultPassengers =
+    initialValues?.passengerNames && initialValues.passengerNames.length > 0
+      ? initialValues.passengerNames
+      : currentUserName
+        ? [currentUserName]
+        : [];
+
+  const [overnightParking, setOvernightParking] = useState<
+    "IN_CAMPUS" | "OFF_CAMPUS_APPROVED"
+  >(initialValues?.overnightParking ?? "IN_CAMPUS");
+  const [overnightLocation, setOvernightLocation] = useState(
+    initialValues?.overnightLocation ?? ""
   );
   const [isEmergency, setIsEmergency] = useState(false);
+
+  // Real-time vehicle availability check
+  const [checkingAvail, setCheckingAvail] = useState(false);
+  const [availResult, setAvailResult] = useState<AvailabilityResult | null>(null);
+
+  useEffect(() => {
+    if (!vehicleId || !departureAt || !returnAt) {
+      setAvailResult(null);
+      setCheckingAvail(false);
+      return;
+    }
+
+    const dep = new Date(departureAt);
+    const ret = new Date(returnAt);
+    if (Number.isNaN(dep.getTime()) || Number.isNaN(ret.getTime())) {
+      setAvailResult(null);
+      return;
+    }
+    if (ret.getTime() <= dep.getTime()) {
+      setAvailResult({ available: false, invalidRange: true, conflicts: [] });
+      setCheckingAvail(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setCheckingAvail(true);
+      try {
+        const params = new URLSearchParams({
+          vehicleId,
+          departureAt,
+          returnAt,
+        });
+        const res = await fetch(`/api/vehicles/availability?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (res.ok) {
+          const data = (await res.json()) as AvailabilityResult;
+          setAvailResult(data);
+        }
+      } catch {
+        // Ignore aborted requests
+      } finally {
+        setCheckingAvail(false);
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [vehicleId, departureAt, returnAt]);
 
   function handleRouteChange(selectedId: string) {
     setRouteId(selectedId);
@@ -61,7 +156,16 @@ export function RequestForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5 bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-5 bg-white p-5 sm:p-6 rounded-xl border border-slate-200 shadow-xs"
+    >
+      {initialValues?.copiedFromNo && (
+        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+          คัดลอกข้อมูลจากคำขอ <strong>{initialValues.copiedFromNo}</strong> แล้ว — กรุณาระบุวันเวลาเดินทางใหม่
+        </div>
+      )}
+
       {error && (
         <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-800">
           {error}
@@ -75,6 +179,8 @@ export function RequestForm({
           </label>
           <select
             name="vehicleId"
+            value={vehicleId}
+            onChange={(e) => setVehicleId(e.target.value)}
             required
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           >
@@ -146,6 +252,8 @@ export function RequestForm({
         </label>
         <textarea
           name="purpose"
+          value={purpose}
+          onChange={(e) => setPurpose(e.target.value)}
           required
           rows={3}
           placeholder="ระบุรายละเอียดภารกิจ หรือเลขที่หนังสือเชิญ (ถ้ามี)"
@@ -153,7 +261,7 @@ export function RequestForm({
         />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1">
             วันเวลาออกเดินทาง *
@@ -161,6 +269,8 @@ export function RequestForm({
           <input
             name="departureAt"
             type="datetime-local"
+            value={departureAt}
+            onChange={(e) => setDepartureAt(e.target.value)}
             required
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
@@ -172,32 +282,54 @@ export function RequestForm({
           <input
             name="returnAt"
             type="datetime-local"
-            required
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">
-            จำนวนผู้โดยสาร *
-          </label>
-          <input
-            name="passengerCount"
-            type="number"
-            min={1}
-            max={20}
-            value={passengerCount}
-            onChange={(e) => setPassengerCount(Math.max(1, Number(e.target.value) || 1))}
+            value={returnAt}
+            onChange={(e) => setReturnAt(e.target.value)}
             required
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
         </div>
       </div>
 
+      {/* Real-time Availability Feedback */}
+      {checkingAvail && (
+        <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600">
+          กำลังตรวจสอบคิวรถ...
+        </div>
+      )}
+      {!checkingAvail && availResult && (
+        availResult.invalidRange ? (
+          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+            วันเวลากลับต้องมากกว่าวันเวลาออกเดินทาง
+          </div>
+        ) : availResult.available ? (
+          <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-medium">
+            ✅ รถคันนี้ว่างในช่วงเวลาดังกล่าว พร้อมยื่นคำขอได้ทันที
+          </div>
+        ) : (
+          <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1">
+            <div className="font-semibold">
+              ❌ รถไม่ว่างในช่วงเวลาที่เลือก (คิวชน {availResult.conflicts.length} รายการ)
+            </div>
+            {availResult.conflicts.map((c) => (
+              <div key={c.requestNo}>
+                • {c.requestNo} — {c.destination} ({c.departureText} ถึง {c.returnText})
+              </div>
+            ))}
+            {isController && (
+              <div className="text-amber-800 pt-1">
+                * ผู้ควบคุมยานพาหนะสามารถระบุเหตุผลแทรกคิวด้านล่างได้หากจำเป็น
+              </div>
+            )}
+          </div>
+        )
+      )}
+
       <PassengerPicker
-        initialPassengers={currentUserName ? [currentUserName] : []}
+        initialPassengers={defaultPassengers}
+        initialTotalCount={initialValues?.passengerCount}
         staffOptions={staffOptions}
         currentUserName={currentUserName}
-        onCountSync={(count) => setPassengerCount(count)}
+        maxSeats={vehicles.find((v) => v.id === vehicleId)?.seatCapacity}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -225,6 +357,8 @@ export function RequestForm({
             </label>
             <input
               name="overnightLocation"
+              value={overnightLocation}
+              onChange={(e) => setOvernightLocation(e.target.value)}
               required
               placeholder="เช่น โรงแรม หรือสถานที่ราชการ"
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"

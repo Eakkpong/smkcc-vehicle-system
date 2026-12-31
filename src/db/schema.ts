@@ -24,6 +24,7 @@ export const userRoleEnum = pgEnum("user_role", [
   "FLEET_CONTROLLER",
   "APPROVER",
   "AUDITOR_EXEC",
+  "SYSTEM_ADMIN",
 ]);
 
 export const approverLevelEnum = pgEnum("approver_level", [

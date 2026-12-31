@@ -31,7 +31,10 @@ function verifyLineSignature(rawBody: string, signature: string | null): boolean
     .createHmac("sha256", secret)
     .update(rawBody)
     .digest("base64");
-  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
+  const expectedBuf = Buffer.from(expected);
+  const sigBuf = Buffer.from(signature);
+  if (expectedBuf.length !== sigBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, sigBuf);
 }
 
 async function fetchGroupMemberName(groupId?: string, userId?: string): Promise<string | null> {
@@ -59,7 +62,9 @@ export async function POST(request: NextRequest) {
   const rawBody = await request.text();
   const signature = request.headers.get("x-line-signature");
 
-  if (process.env.LINE_CHANNEL_SECRET && !verifyLineSignature(rawBody, signature)) {
+  const requireSig =
+    process.env.NODE_ENV === "production" || Boolean(process.env.LINE_CHANNEL_SECRET);
+  if (requireSig && !verifyLineSignature(rawBody, signature)) {
     return NextResponse.json({ error: "Invalid LINE signature" }, { status: 401 });
   }
 
@@ -85,13 +90,57 @@ export async function POST(request: NextRequest) {
         continue;
       }
 
-      if (text.toLowerCase().startsWith("#bind ") && event.source?.userId && event.replyToken) {
-        const email = text.slice(6).trim().toLowerCase();
-        const domain = getAllowedDomain();
+      const lower = text.toLowerCase();
+      const domain = getAllowedDomain().toLowerCase();
+      const isDirectChat = event.source?.type === "user" || !event.source?.groupId;
+
+      // 1-tap Rich Menu button: "ผูก LINE แจ้งเตือน" or bare "#bind"
+      if (
+        isDirectChat &&
+        event.source?.userId &&
+        event.replyToken &&
+        (lower === "#bind" ||
+          lower === "ผูก line แจ้งเตือน" ||
+          lower === "ผูกไลน์แจ้งเตือน" ||
+          lower === "ผูก line")
+      ) {
+        const [alreadyBound] = await db
+          .select()
+          .from(users)
+          .where(eq(users.lineUserId, event.source.userId))
+          .limit(1);
+
+        if (alreadyBound) {
+          await replyLineMessage(
+            event.replyToken,
+            `✅ บัญชี LINE นี้ผูกรับแจ้งเตือนไว้เรียบร้อยแล้ว\nชื่อ: ${alreadyBound.fullName}\nอีเมล: ${alreadyBound.email}\n\nหากต้องการเปลี่ยนบัญชี ให้พิมพ์อีเมล @${domain} ใหม่ส่งมาได้เลยครับ`
+          );
+        } else {
+          await replyLineMessage(
+            event.replyToken,
+            `🔔 ผูก LINE รับแจ้งเตือน (ทำครั้งเดียว)\n\nกรุณาพิมพ์อีเมลวิทยาลัยของคุณส่งกลับมาในแชทนี้ได้เลยครับ\nตัวอย่าง: somchai@${domain}`
+          );
+        }
+        continue;
+      }
+
+      // Accept either "#bind user@smkcc.ac.th" or bare "user@smkcc.ac.th" in 1-on-1 chat
+      const isBareEmail =
+        isDirectChat &&
+        /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(text);
+
+      if (
+        (lower.startsWith("#bind ") || isBareEmail) &&
+        event.source?.userId &&
+        event.replyToken
+      ) {
+        const email = (lower.startsWith("#bind ") ? text.slice(6) : text)
+          .trim()
+          .toLowerCase();
         if (!email.endsWith(`@${domain}`)) {
           await replyLineMessage(
             event.replyToken,
-            `❌ อนุญาตให้ผูกเฉพาะอีเมลองค์กร @${domain} เท่านั้น`
+            `❌ อนุญาตให้ผูกเฉพาะอีเมลวิทยาลัย @${domain} เท่านั้นครับ`
           );
           continue;
         }
@@ -105,7 +154,7 @@ export async function POST(request: NextRequest) {
         if (!foundUser) {
           await replyLineMessage(
             event.replyToken,
-            `❌ ไม่พบบัญชี ${email} ในระบบ กรุณาล็อกอินเข้าเว็บด้วย Google Workspace อย่างน้อย 1 ครั้งก่อนแล้วพิมพ์ #bind ใหม่`
+            `❌ ไม่พบอีเมล ${email} ในระบบ\nกรุณาเข้าสู่ระบบหน้าเว็บด้วย Google อย่างน้อย 1 ครั้ง หรือติดต่อ IT เพื่อเพิ่มรายชื่อครับ`
           );
           continue;
         }
@@ -125,7 +174,7 @@ export async function POST(request: NextRequest) {
 
         await replyLineMessage(
           event.replyToken,
-          `✅ ผูกบัญชี LINE เรียบร้อยแล้ว!\nชื่อ: ${foundUser.fullName}\nอีเมล: ${foundUser.email}\nบทบาท: ${foundUser.role}\n\nระบบจะแจ้งเตือนคำขอและการอนุมัติเข้าแชทนี้ให้อัตโนมัติครับ`
+          `✅ ผูก LINE แจ้งเตือนเรียบร้อยแล้ว!\nชื่อ: ${foundUser.fullName}\nอีเมล: ${foundUser.email}\n\nระบบจะแจ้งเตือนสถานะคำขอและการอนุมัติเข้าแชทนี้ให้อัตโนมัติครับ`
         );
         continue;
       }

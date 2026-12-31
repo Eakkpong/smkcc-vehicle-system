@@ -69,8 +69,10 @@ function getDotColor(item: CalendarBookingItem): string {
 
 export function MonthlyCalendarBoard({
   bookings,
+  canCreateRequest = true,
 }: {
   bookings: CalendarBookingItem[];
+  canCreateRequest?: boolean;
 }) {
   const now = new Date();
   const todayKey = toBangkokDateKey(now.toISOString());
@@ -247,8 +249,18 @@ export function MonthlyCalendarBoard({
 
             {/* Selected Day Details Panel on Mobile */}
             <div className="border-t border-slate-200 bg-slate-50/60 px-3.5 py-3">
-              <div className="text-xs font-semibold text-slate-600 mb-2">
-                คิวรถวันที่ {formatThaiDateKey(selectedDateKey)}
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="text-xs font-semibold text-slate-600">
+                  คิวรถวันที่ {formatThaiDateKey(selectedDateKey)}
+                </div>
+                {canCreateRequest && (
+                  <Link
+                    href={`/requests/new?date=${selectedDateKey}`}
+                    className="px-2.5 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-medium shrink-0"
+                  >
+                    + ขอใช้รถวันนี้
+                  </Link>
+                )}
               </div>
               {selectedItems.length === 0 ? (
                 <div className="text-xs text-slate-400 py-1">ไม่มีรายการจองรถในวันนี้</div>
@@ -317,7 +329,7 @@ export function MonthlyCalendarBoard({
                   >
                     {dayNum != null && (
                       <>
-                        <div className="flex justify-between items-center mb-1">
+                        <div className="flex justify-between items-center mb-1 group">
                           <span
                             className={`text-xs font-medium px-1.5 py-0.5 rounded-full ${
                               isToday
@@ -327,6 +339,15 @@ export function MonthlyCalendarBoard({
                           >
                             {dayNum}
                           </span>
+                          {canCreateRequest && dateKey && (
+                            <Link
+                              href={`/requests/new?date=${dateKey}`}
+                              title="ขอใช้รถวันที่นี้"
+                              className="w-5 h-5 flex items-center justify-center rounded text-slate-400 hover:bg-emerald-50 hover:text-emerald-700 text-xs font-bold transition-colors"
+                            >
+                              +
+                            </Link>
+                          )}
                         </div>
                         <div className="space-y-1">
                           {items.map((b) => {

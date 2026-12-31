@@ -46,11 +46,11 @@ export function RouteCatalogManager({ routes }: { routes: RouteCatalogItem[] }) 
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
       <div>
-        <h2 className="text-base font-bold text-slate-900">
-          จัดการเส้นทางมาตรฐาน (Route Catalog — แหล่งประเมินระยะทาง)
+        <h2 className="text-base font-bold text-slate-800">
+          เส้นทางมาตรฐาน
         </h2>
-        <p className="text-xs text-slate-600 mt-0.5">
-          เพิ่มหรือเปิด/ปิดเส้นทางมาตรฐานที่ใช้กรอกระยะทางประเมินอัตโนมัติในฟอร์มขอใช้รถ (ไม่ลบประวัติเดิม)
+        <p className="text-xs text-slate-500 mt-0.5">
+          สำหรับกรอกระยะทางประเมินอัตโนมัติในหน้าขอใช้รถ
         </p>
       </div>
 

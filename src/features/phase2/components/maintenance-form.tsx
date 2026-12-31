@@ -30,8 +30,8 @@ export function MaintenanceForm({ vehicles }: { vehicles: Vehicle[] }) {
       onSubmit={handleSubmit}
       className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4 mb-6"
     >
-      <div className="text-sm font-bold text-slate-900">
-        บันทึกประวัติการซ่อมบำรุงรถราชการ (แบบ 6)
+      <div className="text-sm font-semibold text-slate-800">
+        เพิ่มประวัติการซ่อมบำรุง
       </div>
 
       {error && (
@@ -46,7 +46,7 @@ export function MaintenanceForm({ vehicles }: { vehicles: Vehicle[] }) {
           <select name="vehicleId" required className="w-full rounded border border-slate-300 px-2.5 py-2">
             {vehicles.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.plateNumber} ({v.vehicleType})
+                {v.vehicleType === "VAN" ? "รถตู้" : "รถกระบะ"} {v.plateNumber}
               </option>
             ))}
           </select>

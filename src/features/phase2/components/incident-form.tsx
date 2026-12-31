@@ -30,8 +30,8 @@ export function IncidentForm({ vehicles }: { vehicles: Vehicle[] }) {
       onSubmit={handleSubmit}
       className="bg-white rounded-xl border border-rose-200 p-5 shadow-xs space-y-4 mb-6"
     >
-      <div className="text-sm font-bold text-rose-900">
-        แจ้งอุบัติเหตุ / ความเสียหายของรถราชการทันที (แบบ 5)
+      <div className="text-sm font-semibold text-rose-900">
+        แจ้งอุบัติเหตุ / ความเสียหาย
       </div>
 
       {error && (
@@ -46,7 +46,7 @@ export function IncidentForm({ vehicles }: { vehicles: Vehicle[] }) {
           <select name="vehicleId" required className="w-full rounded border border-slate-300 px-3 py-2 text-xs">
             {vehicles.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.plateNumber} ({v.vehicleType})
+                {v.vehicleType === "VAN" ? "รถตู้" : "รถกระบะ"} {v.plateNumber}
               </option>
             ))}
           </select>
@@ -58,9 +58,9 @@ export function IncidentForm({ vehicles }: { vehicles: Vehicle[] }) {
         <div>
           <label className="block text-xs text-slate-700 mb-1">ระดับความรุนแรง *</label>
           <select name="severity" className="w-full rounded border border-slate-300 px-3 py-2 text-xs">
-            <option value="MINOR">เล็กน้อย (MINOR)</option>
-            <option value="MODERATE">ปานกลาง (MODERATE)</option>
-            <option value="MAJOR">รุนแรง (MAJOR)</option>
+            <option value="MINOR">เล็กน้อย</option>
+            <option value="MODERATE">ปานกลาง</option>
+            <option value="MAJOR">รุนแรง</option>
           </select>
         </div>
       </div>

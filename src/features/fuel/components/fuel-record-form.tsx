@@ -41,8 +41,8 @@ export function FuelRecordForm({
       onSubmit={handleSubmit}
       className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4 mb-6"
     >
-      <div className="text-sm font-bold text-slate-900">
-        บันทึกข้อมูลค่าน้ำมันเชื้อเพลิง (เพื่อตรวจสอบและเปรียบเทียบเท่านั้น)
+      <div className="text-sm font-semibold text-slate-800">
+        เพิ่มรายการเติมน้ำมัน
       </div>
 
       {error && (
@@ -64,8 +64,8 @@ export function FuelRecordForm({
             }
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           >
-            <option value="CENTRAL_BUDGET">งบกลาง / เบิกรายเดือน (เอกสารอยู่ที่งานยานพาหนะ)</option>
-            <option value="PROJECT_BUDGET">งบโครงการ (เอกสารตัวจริงเบิกที่โครงการ/การเงิน)</option>
+            <option value="CENTRAL_BUDGET">งบกลาง</option>
+            <option value="PROJECT_BUDGET">งบโครงการ</option>
           </select>
         </div>
 

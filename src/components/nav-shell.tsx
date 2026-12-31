@@ -8,6 +8,7 @@ const ROLE_LABELS: Record<User["role"], string> = {
   FLEET_CONTROLLER: "ผู้ควบคุมยานพาหนะ",
   APPROVER: "ผู้อนุมัติ",
   AUDITOR_EXEC: "ผู้ตรวจสอบ / ผู้บริหาร",
+  SYSTEM_ADMIN: "แอดมินระบบ (IT)",
 };
 
 const APPROVER_LEVEL_LABELS: Record<string, string> = {
@@ -25,67 +26,57 @@ export function NavShell({
   const navItems: { href: string; label: string; show: boolean }[] = [
     { href: "/", label: "ปฏิทินและภาพรวม", show: true },
     {
-      href: "/requests/new",
-      label: "ขอใช้รถ",
-      show: user.role !== "AUDITOR_EXEC",
-    },
-    {
       href: "/approvals",
       label: "คิวอนุมัติ",
       show: user.role === "FLEET_CONTROLLER" || user.role === "APPROVER",
     },
     {
-      href: "/fleet",
-      label: "ทะเบียนรถ",
-      show:
-        user.role === "FLEET_CONTROLLER" ||
-        user.role === "APPROVER" ||
-        user.role === "AUDITOR_EXEC",
+      href: "/requests/new",
+      label: "ขอใช้รถ",
+      show: user.role !== "AUDITOR_EXEC",
     },
     {
-      href: "/incidents",
-      label: "อุบัติเหตุ",
-      show:
-        user.role === "FLEET_CONTROLLER" ||
-        user.role === "APPROVER" ||
-        user.role === "AUDITOR_EXEC",
-    },
-    {
-      href: "/maintenance",
-      label: "ซ่อมบำรุง",
-      show:
-        user.role === "FLEET_CONTROLLER" ||
-        user.role === "APPROVER" ||
-        user.role === "AUDITOR_EXEC",
-    },
-    {
-      href: "/fuel",
-      label: "ค่าน้ำมัน",
-      show:
-        user.role === "FLEET_CONTROLLER" ||
-        user.role === "APPROVER" ||
-        user.role === "AUDITOR_EXEC",
+      href: "/requests",
+      label: "ประวัติการขอใช้รถ",
+      show: user.role === "REQUESTER",
     },
     {
       href: "/reports/annex-4",
       label: "สมุดใช้รถ",
-      show:
-        user.role === "FLEET_CONTROLLER" ||
-        user.role === "APPROVER" ||
-        user.role === "AUDITOR_EXEC",
+      show: user.role === "FLEET_CONTROLLER" || user.role === "AUDITOR_EXEC",
+    },
+    {
+      href: "/fuel",
+      label: "ค่าน้ำมัน",
+      show: user.role === "FLEET_CONTROLLER" || user.role === "AUDITOR_EXEC",
+    },
+    {
+      href: "/maintenance",
+      label: "ซ่อมบำรุง",
+      show: user.role === "FLEET_CONTROLLER" || user.role === "AUDITOR_EXEC",
+    },
+    {
+      href: "/incidents",
+      label: "อุบัติเหตุ",
+      show: user.role === "FLEET_CONTROLLER" || user.role === "AUDITOR_EXEC",
+    },
+    {
+      href: "/fleet",
+      label: "ทะเบียนรถ",
+      show: user.role === "AUDITOR_EXEC",
     },
     {
       href: "/audit",
-      label: "ประวัติและส่งออก",
+      label: user.role === "APPROVER" ? "แดชบอร์ดรายงาน" : "ประวัติและส่งออก",
       show:
         user.role === "AUDITOR_EXEC" ||
-        user.role === "FLEET_CONTROLLER" ||
-        user.role === "APPROVER",
+        user.role === "APPROVER" ||
+        user.role === "SYSTEM_ADMIN",
     },
     {
       href: "/settings",
       label: "ตั้งค่า",
-      show: user.role === "FLEET_CONTROLLER" || user.role === "APPROVER",
+      show: user.role === "FLEET_CONTROLLER" || user.role === "SYSTEM_ADMIN",
     },
   ];
 

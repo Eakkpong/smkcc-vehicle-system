@@ -10,16 +10,26 @@ export interface StaffOption {
 
 export function PassengerPicker({
   initialPassengers,
+  initialTotalCount,
   staffOptions,
   currentUserName,
-  onCountSync,
+  maxSeats,
 }: {
   initialPassengers: string[];
+  initialTotalCount?: number;
   staffOptions: StaffOption[];
   currentUserName?: string;
-  onCountSync: (count: number) => void;
+  maxSeats?: number;
 }) {
   const [passengers, setPassengers] = useState<string[]>(initialPassengers);
+  const initialExtra = Math.max(
+    0,
+    (initialTotalCount ?? initialPassengers.length) - initialPassengers.length
+  );
+  const [hasExtraUnnamed, setHasExtraUnnamed] = useState(initialExtra > 0);
+  const [extraUnnamedCount, setExtraUnnamedCount] = useState(
+    initialExtra > 0 ? initialExtra : 1
+  );
   const [query, setQuery] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -54,19 +64,13 @@ export function PassengerPicker({
       setShowDropdown(false);
       return;
     }
-    const next = [...passengers, clean];
-    setPassengers(next);
-    onCountSync(Math.max(1, next.length));
+    setPassengers((prev) => [...prev, clean]);
     setQuery("");
     setShowDropdown(false);
   }
 
   function removePassenger(index: number) {
-    const next = passengers.filter((_, i) => i !== index);
-    setPassengers(next);
-    if (next.length > 0) {
-      onCountSync(next.length);
-    }
+    setPassengers((prev) => prev.filter((_, i) => i !== index));
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -78,32 +82,47 @@ export function PassengerPicker({
     }
   }
 
+  const extra = hasExtraUnnamed ? Math.max(1, extraUnnamedCount) : 0;
+  const totalCount = passengers.length + extra;
+  const exceedsSeats = maxSeats != null && totalCount > maxSeats;
+
   const canQuickAddSelf =
     Boolean(currentUserName) &&
     !normalizedExisting.has((currentUserName ?? "").trim().toLowerCase());
 
   return (
-    <div ref={containerRef} className="space-y-2">
+    <div
+      ref={containerRef}
+      className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3"
+    >
       <input
         type="hidden"
         name="passengerNames"
         value={JSON.stringify(passengers)}
       />
+      <input type="hidden" name="passengerCount" value={totalCount} />
 
-      <div className="flex items-center justify-between gap-2">
-        <label className="block text-sm font-medium text-slate-700">
-          รายชื่อผู้โดยสาร ({passengers.length} คน)
+      {/* Header with auto-calculated badge */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="block text-sm font-medium text-slate-800">
+          รายชื่อผู้โดยสาร
         </label>
-        {canQuickAddSelf && currentUserName && (
-          <button
-            type="button"
-            onClick={() => addPassenger(currentUserName)}
-            className="text-xs font-medium text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
-          >
-            + เพิ่มชื่อตัวเอง
-          </button>
-        )}
+        <span
+          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+            totalCount === 0
+              ? "bg-slate-200 text-slate-700"
+              : "bg-emerald-100 text-emerald-800"
+          }`}
+        >
+          {totalCount === 0 ? "ไม่มีผู้โดยสาร (เฉพาะ พขร.)" : `รวม ${totalCount} คน`}
+        </span>
       </div>
+
+      {exceedsSeats && (
+        <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+          ⚠️ จำนวนผู้โดยสาร ({totalCount} คน) เกินจำนวนที่นั่งของรถที่เลือก ({maxSeats} ที่นั่ง)
+        </div>
+      )}
 
       {/* Selected Passenger Chips */}
       {passengers.length > 0 && (
@@ -140,8 +159,8 @@ export function PassengerPicker({
             }}
             onFocus={() => setShowDropdown(true)}
             onKeyDown={handleKeyDown}
-            placeholder="พิมพ์ชื่อบุคลากรเพื่อเลือก หรือพิมพ์ชื่อผู้โดยสารแล้วกด Enter"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+            placeholder="พิมพ์ชื่อบุคลากรเพื่อเลือก หรือพิมพ์ชื่อคนนอกแล้วกด Enter"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
           />
 
           {showDropdown && filteredStaff.length > 0 && (
@@ -170,11 +189,50 @@ export function PassengerPicker({
           type="button"
           onClick={() => addPassenger(query)}
           disabled={!query.trim()}
-          className="px-3.5 py-2 rounded-lg border border-emerald-700 text-emerald-700 hover:bg-emerald-50 text-sm font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="px-3.5 py-2 rounded-lg border border-emerald-700 bg-white text-emerald-700 hover:bg-emerald-50 text-sm font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
         >
           + เพิ่ม
         </button>
       </div>
+
+      {/* Footer row: Quick add self + Optional unnamed passengers checkbox */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={hasExtraUnnamed}
+            onChange={(e) => setHasExtraUnnamed(e.target.checked)}
+          />
+          มีผู้ร่วมเดินทางอื่นที่ไม่ได้ระบุชื่อ (เช่น นักศึกษา)
+        </label>
+
+        {canQuickAddSelf && currentUserName && (
+          <button
+            type="button"
+            onClick={() => addPassenger(currentUserName)}
+            className="text-xs font-medium text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
+          >
+            + เพิ่มชื่อตัวเอง
+          </button>
+        )}
+      </div>
+
+      {hasExtraUnnamed && (
+        <div className="flex items-center gap-2 text-xs text-slate-700 pt-1">
+          <span>จำนวนผู้ร่วมเดินทางเพิ่มเติม:</span>
+          <input
+            type="number"
+            min={1}
+            max={20}
+            value={extraUnnamedCount}
+            onChange={(e) =>
+              setExtraUnnamedCount(Math.max(1, Math.min(20, Number(e.target.value) || 1)))
+            }
+            className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm text-center font-semibold"
+          />
+          <span>คน</span>
+        </div>
+      )}
     </div>
   );
 }

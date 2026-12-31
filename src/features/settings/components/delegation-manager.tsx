@@ -70,11 +70,11 @@ export function DelegationManager({
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
       <div>
-        <h2 className="text-base font-bold text-slate-900">
-          คำสั่งผู้รักษาราชการแทน (Delegation Workflow)
+        <h2 className="text-base font-bold text-slate-800">
+          คำสั่งผู้รักษาราชการแทน
         </h2>
-        <p className="text-xs text-slate-600 mt-0.5">
-          ระบุเลขที่คำสั่งและวันหมดอายุ ผู้รักษาราชการแทนจะเห็นคิวอนุมัติและลงนามแทนได้ในช่วงเวลาที่กำหนด (บันทึกเลขที่คำสั่งลง Audit Log ทุกครั้ง)
+        <p className="text-xs text-slate-500 mt-0.5">
+          ผู้รักษาราชการแทนจะเห็นคิวอนุมัติและลงนามแทนได้ตามช่วงเวลาที่กำหนด
         </p>
       </div>
 

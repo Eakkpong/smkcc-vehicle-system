@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 const SEED_ACCOUNTS = [
+  { email: "admin@smkcc.ac.th", label: "แอดมินระบบ IT (SYSTEM_ADMIN)" },
   { email: "requester@smkcc.ac.th", label: "ผู้ขอใช้รถ (REQUESTER)" },
   { email: "fleet@smkcc.ac.th", label: "ผู้ควบคุมยานพาหนะ (FLEET_CONTROLLER)" },
   { email: "deputy@smkcc.ac.th", label: "รองผู้อำนวยการ (SUPERVISOR_DEPUTY)" },

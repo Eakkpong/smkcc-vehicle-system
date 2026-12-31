@@ -9,7 +9,7 @@ import { MaintenanceForm } from "@/features/phase2/components/maintenance-form";
 export default async function MaintenancePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (!["FLEET_CONTROLLER", "APPROVER", "AUDITOR_EXEC"].includes(user.role)) {
+  if (!["FLEET_CONTROLLER", "APPROVER", "AUDITOR_EXEC", "SYSTEM_ADMIN"].includes(user.role)) {
     redirect("/");
   }
 

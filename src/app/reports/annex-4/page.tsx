@@ -35,7 +35,7 @@ export default async function Annex4LogbookReportPage({
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (!["FLEET_CONTROLLER", "APPROVER", "AUDITOR_EXEC"].includes(user.role)) {
+  if (!["FLEET_CONTROLLER", "APPROVER", "AUDITOR_EXEC", "SYSTEM_ADMIN"].includes(user.role)) {
     redirect("/");
   }
 
@@ -96,6 +96,8 @@ export default async function Annex4LogbookReportPage({
     : [];
 
   const emptyRowCount = Math.max(0, MIN_VISIBLE_ROWS - rows.length);
+  const totalActualKm = rows.reduce((sum, r) => sum + (r.actualDistanceKm ?? 0), 0);
+  const completedCount = rows.filter((r) => r.actualDistanceKm != null).length;
 
   return (
     <NavShell user={user}>
@@ -135,6 +137,24 @@ export default async function Annex4LogbookReportPage({
           selectedMonth={selectedMonth}
         />
       )}
+
+      {/* Quick Monthly Summary Strip (Hidden on Print) */}
+      <div className="print:hidden mb-4 grid grid-cols-3 gap-3 text-xs">
+        <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-xs">
+          <div className="text-slate-500">รายการในช่วงที่เลือก</div>
+          <div className="text-lg font-bold text-slate-800 mt-0.5">{rows.length} เที่ยว</div>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-xs">
+          <div className="text-slate-500">บันทึกไมล์ครบแล้ว</div>
+          <div className="text-lg font-bold text-emerald-700 mt-0.5">{completedCount} เที่ยว</div>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-xs">
+          <div className="text-slate-500">ระยะทางรวมจริง</div>
+          <div className="text-lg font-bold text-slate-800 mt-0.5">
+            {totalActualKm.toLocaleString()} กม.
+          </div>
+        </div>
+      </div>
 
       {/* Official Form Sheet: ญ 11 / วิทยาลัยชุมชนสมุทรสาคร (แบบ 4) */}
       <div className="bg-white border border-slate-300 print:border-0 p-6 print:px-[10mm] print:py-[6mm] print:w-full print:box-border shadow-xs print:shadow-none text-black">

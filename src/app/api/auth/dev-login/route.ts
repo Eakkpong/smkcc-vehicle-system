@@ -24,14 +24,37 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid email" }, { status: 400 });
   }
 
-  const [user] = await db
+  const email = parsed.data.email.toLowerCase();
+  let [user] = await db
     .select()
     .from(users)
-    .where(eq(users.email, parsed.data.email.toLowerCase()))
+    .where(eq(users.email, email))
     .limit(1);
+
+  if (!user && email === "admin@smkcc.ac.th") {
+    const [created] = await db
+      .insert(users)
+      .values({
+        email: "admin@smkcc.ac.th",
+        fullName: "แอดมินระบบ (งานเทคโนโลยีสารสนเทศ)",
+        position: "นักวิชาการคอมพิวเตอร์",
+        department: "งานเทคโนโลยีสารสนเทศ",
+        role: "SYSTEM_ADMIN",
+        isActive: true,
+      })
+      .returning();
+    user = created;
+  }
 
   if (!user) {
     return NextResponse.json({ error: "Seeded user not found" }, { status: 404 });
+  }
+
+  if (!user.isActive) {
+    return NextResponse.json(
+      { error: "บัญชีนี้ถูกปิดใช้งานอยู่ (สามารถเปิดใช้งานใหม่ได้ในหน้าตั้งค่าด้วยสิทธิ์แอดมินระบบ)" },
+      { status: 403 }
+    );
   }
 
   await createSessionCookie(user.id, user.email, user.role);

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { fuelExpenseRecords, vehicles } from "@/db/schema";
+import { fuelExpenseRecords, tripLogs, vehicleRequests, vehicles } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { NavShell } from "@/components/nav-shell";
 import { FuelRecordForm } from "@/features/fuel/components/fuel-record-form";
@@ -9,20 +9,29 @@ import { FuelRecordForm } from "@/features/fuel/components/fuel-record-form";
 export default async function FuelPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (!["FLEET_CONTROLLER", "APPROVER", "AUDITOR_EXEC"].includes(user.role)) {
+  if (!["FLEET_CONTROLLER", "APPROVER", "AUDITOR_EXEC", "SYSTEM_ADMIN"].includes(user.role)) {
     redirect("/");
   }
 
-  const fleetVehicles = await db.select().from(vehicles);
-  const records = await db
-    .select({
-      record: fuelExpenseRecords,
-      plateNumber: vehicles.plateNumber,
-    })
-    .from(fuelExpenseRecords)
-    .leftJoin(vehicles, eq(fuelExpenseRecords.vehicleId, vehicles.id))
-    .orderBy(desc(fuelExpenseRecords.createdAt))
-    .limit(100);
+  const [fleetVehicles, records, completedTrips] = await Promise.all([
+    db.select().from(vehicles),
+    db
+      .select({
+        record: fuelExpenseRecords,
+        plateNumber: vehicles.plateNumber,
+      })
+      .from(fuelExpenseRecords)
+      .leftJoin(vehicles, eq(fuelExpenseRecords.vehicleId, vehicles.id))
+      .orderBy(desc(fuelExpenseRecords.createdAt))
+      .limit(100),
+    db
+      .select({
+        vehicleId: vehicleRequests.vehicleId,
+        actualDistanceKm: tripLogs.actualDistanceKm,
+      })
+      .from(tripLogs)
+      .innerJoin(vehicleRequests, eq(tripLogs.requestId, vehicleRequests.id)),
+  ]);
 
   const centralTotal = records
     .filter((r) => r.record.fundingSource === "CENTRAL_BUDGET")
@@ -31,6 +40,23 @@ export default async function FuelPage() {
     .filter((r) => r.record.fundingSource === "PROJECT_BUDGET")
     .reduce((sum, r) => sum + Number(r.record.totalBaht), 0);
   const grandTotal = centralTotal + projectTotal;
+
+  const perVehicleStats = fleetVehicles.map((v) => {
+    const vFuel = records.filter((r) => r.record.vehicleId === v.id);
+    const totalBaht = vFuel.reduce((sum, r) => sum + Number(r.record.totalBaht), 0);
+    const totalLiters = vFuel.reduce((sum, r) => sum + Number(r.record.liters), 0);
+    const vTrips = completedTrips.filter((t) => t.vehicleId === v.id && t.actualDistanceKm != null);
+    const totalKm = vTrips.reduce((sum, t) => sum + (t.actualDistanceKm ?? 0), 0);
+    const avgBahtPerKm = totalKm > 0 && totalBaht > 0 ? totalBaht / totalKm : null;
+    return {
+      vehicle: v,
+      tripCount: vTrips.length,
+      totalKm,
+      totalBaht,
+      totalLiters,
+      avgBahtPerKm,
+    };
+  });
 
   return (
     <NavShell user={user}>
@@ -64,6 +90,43 @@ export default async function FuelPage() {
               {grandTotal.toLocaleString("th-TH", { minimumFractionDigits: 2 })} ฿
             </div>
           </div>
+        </div>
+
+        {/* Per-Vehicle Summary Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          {perVehicleStats.map((s) => (
+            <div
+              key={s.vehicle.id}
+              className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs"
+            >
+              <div className="flex items-center justify-between gap-2 mb-2.5">
+                <div className="font-semibold text-sm text-slate-800">
+                  {s.vehicle.vehicleType === "VAN" ? "รถตู้" : "รถกระบะ"} • {s.vehicle.plateNumber}
+                </div>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-medium">
+                  {s.avgBahtPerKm != null ? `${s.avgBahtPerKm.toFixed(2)} ฿/กม.` : "รอข้อมูลระยะทาง"}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-xs border-t border-slate-100 pt-2.5">
+                <div>
+                  <div className="text-slate-500">เที่ยววิ่ง</div>
+                  <div className="font-semibold text-slate-800 mt-0.5">{s.tripCount} เที่ยว</div>
+                </div>
+                <div>
+                  <div className="text-slate-500">ระยะทางจริง</div>
+                  <div className="font-semibold text-slate-800 mt-0.5">
+                    {s.totalKm.toLocaleString()} กม.
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500">ค่าน้ำมันรวม</div>
+                  <div className="font-semibold text-emerald-800 mt-0.5">
+                    {s.totalBaht.toLocaleString("th-TH", { minimumFractionDigits: 2 })} ฿
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
 
         {user.role === "FLEET_CONTROLLER" && (

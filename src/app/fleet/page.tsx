@@ -14,7 +14,7 @@ import { AssetRegisterForm } from "@/features/phase2/components/asset-register-f
 export default async function FleetPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (!["FLEET_CONTROLLER", "APPROVER", "AUDITOR_EXEC"].includes(user.role)) {
+  if (!["FLEET_CONTROLLER", "APPROVER", "AUDITOR_EXEC", "SYSTEM_ADMIN"].includes(user.role)) {
     redirect("/");
   }
 

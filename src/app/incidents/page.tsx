@@ -17,7 +17,7 @@ function fmt(d: Date): string {
 export default async function IncidentsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (!["FLEET_CONTROLLER", "APPROVER", "AUDITOR_EXEC"].includes(user.role)) {
+  if (!["FLEET_CONTROLLER", "APPROVER", "AUDITOR_EXEC", "SYSTEM_ADMIN"].includes(user.role)) {
     redirect("/");
   }
 

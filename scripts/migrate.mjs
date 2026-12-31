@@ -17,6 +17,7 @@ async function main() {
     "0003_phase2_and_revision.sql",
     "0004_fuel_funding_source.sql",
     "0005_passenger_names.sql",
+    "0006_system_admin_role.sql",
   ];
 
   console.log("Running SMKCC Vehicle System production migrations...");
